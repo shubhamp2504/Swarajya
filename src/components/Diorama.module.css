@@ -1,0 +1,230 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(780px, calc(100% - 28px));
+  max-width: none;
+  max-height: min(92vh, 850px);
+  max-height: min(92dvh, 850px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f8f4e9;
+  border: 1px solid #bba98a;
+  border-radius: 17px;
+  box-shadow: 0 26px 110px #191a1559;
+  color: #2d2b22;
+  font-family: inherit;
+}
+.dialog::backdrop {
+  background: #171914a8;
+  backdrop-filter: blur(5px);
+}
+.dialog button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dialog button:focus-visible {
+  outline: 3px solid #8d450a;
+  outline-offset: 2px;
+}
+.header,
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.header {
+  padding: 19px 24px 15px;
+}
+.header h2 {
+  font-family: Georgia, "Noto Serif Devanagari", serif;
+  font-size: clamp(29px, 5vw, 44px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin: 3px 0 0;
+  color: #312d22;
+}
+.kicker {
+  color: #75532f;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+}
+.dialog:lang(mr) .kicker {
+  letter-spacing: 0.03em;
+}
+.dialog .close {
+  font-size: 25px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #d6cdb9;
+  border-radius: 50%;
+  background: transparent;
+  line-height: 1;
+}
+.stage {
+  position: relative;
+  width: 100%;
+  height: clamp(250px, 44vh, 440px);
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 28% 9%, #fbebc8, transparent 55%),
+    linear-gradient(169deg, #e9dfc8 5%, #d9d6ba 60%, #c2c3a6);
+}
+.stage::before {
+  content: "";
+  position: absolute;
+  width: 62%;
+  height: 15%;
+  left: 19%;
+  bottom: 13%;
+  border-radius: 50%;
+  background: #776f50;
+  opacity: 0.28;
+  filter: blur(16px);
+  pointer-events: none;
+}
+.plate,
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plate {
+  object-fit: contain;
+}
+.canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.dialog .pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -100%);
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #ffedcc;
+  border-radius: 50% 50% 50% 4px;
+  color: white;
+  box-shadow: 0 2px 7px #241e1766;
+  background: #453d31;
+  font-size: 12px;
+  font-weight: 750;
+}
+.dialog .pin[hidden] {
+  display: none;
+}
+.pin::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.dialog .pin[aria-pressed="true"] {
+  background: #9c470e;
+  z-index: 1;
+}
+.tools {
+  display: flex;
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  padding: 2px;
+  border: 1px solid #c4b697;
+  border-radius: 24px;
+  background: #fbf6e9ed;
+}
+.dialog .tools button {
+  border: none;
+  border-radius: 50%;
+  width: 37px;
+  height: 37px;
+  background: transparent;
+  font-size: 20px;
+}
+.meta {
+  padding: 6px 24px;
+  border-bottom: 1px solid #ded6c5;
+  color: #655d4e;
+  font-size: 12px;
+}
+.meta button {
+  border: 0;
+  background: transparent;
+  padding: 8px 0 8px 6px;
+  flex-shrink: 0;
+}
+.meta button span {
+  color: #9c470e;
+}
+.notes {
+  padding: 15px 24px 18px;
+}
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dialog .chips button {
+  padding: 7px 11px;
+  border: 1px solid #d2c6ad;
+  border-radius: 20px;
+  background: transparent;
+  color: #514633;
+  font-size: 13px;
+}
+.chips b {
+  font-size: 10px;
+  margin-right: 3px;
+}
+.dialog .chips button[aria-pressed="true"] {
+  color: #fff2db;
+  background: #473d2c;
+  border-color: #473d2c;
+}
+.notes p {
+  margin: 12px 0 8px;
+  color: #403a30;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.notes small {
+  color: #70634e;
+  font-size: 11px;
+}
+@media (max-width: 520px) {
+  .header {
+    padding: 15px 16px 12px;
+  }
+  .stage {
+    height: clamp(236px, 37vh, 335px);
+  }
+  .meta {
+    padding: 5px 14px;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .notes {
+    padding: 12px 15px 16px;
+  }
+  .dialog .chips button {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+}
+@media (max-height: 520px) and (min-width: 521px) {
+  .stage {
+    height: 225px;
+  }
+  .header {
+    padding-block: 8px;
+  }
+}

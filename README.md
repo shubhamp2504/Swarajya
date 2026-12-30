@@ -1,6 +1,8 @@
 # Swarajya 3D
 
-A bilingual, static field atlas of fifteen forts in Maharashtra. The map opens on real, true-colour satellite imagery draped over 3D Sahyadri terrain, with live village and road labels. A hand-tuned illustrated relief atlas is one click away. Select a fort, follow the historical chronicle, explore the two interpretive architectural dioramas, or collect stamps in a personal fort passport.
+A bilingual, static field atlas of fifteen forts in Maharashtra associated with Chhatrapati Shivaji Maharaj and Swarajya. The map opens on real, true-colour satellite imagery draped over 3D Sahyadri terrain, with live village and road labels. One click away is a hand-tuned illustrated relief atlas. Select a fort, follow the historical chronicle, explore the two interpretive architectural dioramas, or collect stamps in a personal fort passport.
+
+On the first visit, a short opening sequence called "Jagar Swarajyacha" plays. A WebGL Bhagwa flag unfurls inside the Rajmudra seal while night turns to dawn over the Sahyadri. The forts light up like beacons, in the order of their history. Press any key or Skip to pass it, and use "Replay the awakening" to watch it again. It is skipped when reduced motion is preferred. The interface uses a royal Maratha palette of basalt, brass, saffron and ivory.
 
 ## Run
 

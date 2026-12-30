@@ -7,6 +7,7 @@ const raigad = t("Raigad", "रायगड");
 const kolhapur = t("Kolhapur", "कोल्हापूर");
 const sindhudurg = t("Sindhudurg", "सिंधुदुर्ग");
 const shivaji = t("Chhatrapati Shivaji Maharaj", "छत्रपती शिवाजी महाराज");
+const kanhoji = t("Admiral Kanhoji Angre", "सरखेल कान्होजी आंग्रे");
 const source = (label: string, url: string) => ({ label, url });
 const unesco = source(
   "UNESCO · Component maps and coordinates",
@@ -63,12 +64,18 @@ export const forts: Fort[] = [
     elevation: 1024,
     year: 1630,
     confidence: "verified",
-    event: t("Birth of Shivaji Maharaj", "शिवाजी महाराजांचा जन्म"),
+    event: t(
+      "Birth of Chhatrapati Shivaji Maharaj",
+      "छत्रपती शिवाजी महाराजांचा जन्म",
+    ),
     origin: t("Fort above medieval Junnar", "मध्ययुगीन जुन्नरजवळील गड"),
-    figure: t("Jijabai and Shivaji Maharaj", "जिजाबाई आणि शिवाजी महाराज"),
+    figure: t(
+      "Rajmata Jijabai and Chhatrapati Shivaji Maharaj",
+      "राजमाता जिजाऊ आणि छत्रपती शिवाजी महाराज",
+    ),
     story: t(
-      "Shivneri was already a fort when Jijabai gave birth to Shivaji here in 1630. The birthplace memorial on the plateau looks down on Junnar, the town that sustained the hill settlement.",
-      "इ. स. १६३० मध्ये जिजाबाईंनी शिवाजी महाराजांना जन्म दिला, तेव्हा शिवनेरीवर आधीपासूनच गड होता. पठारावरील जन्मस्थळाच्या स्मारकाखाली जुन्नर शहर वसले आहे.",
+      "Shivneri was already a fort in 1630, when Rajmata Jijabai gave birth to Chhatrapati Shivaji Maharaj here. The birthplace memorial on the plateau looks down on Junnar, the town that sustained the hill settlement.",
+      "इ. स. १६३० मध्ये राजमाता जिजाऊंनी छत्रपती शिवाजी महाराजांना जन्म दिला, तेव्हा शिवनेरीवर आधीपासूनच गड होता. पठारावरील जन्मस्थळाच्या स्मारकाखाली जुन्नर शहर वसले आहे.",
     ),
     architecture: t(
       "Seven gateways mark the ascent. On the plateau, Badami Talav and the Ganga–Jamuna cisterns show how water was kept close to the settlement.",
@@ -105,7 +112,7 @@ export const forts: Fort[] = [
     year: 1646,
     confidence: "disputed",
     event: t(
-      "One of Shivaji’s earliest acquisitions (c. 1646)",
+      "One of the first forts brought into Swarajya (c. 1646)",
       "स्वराज्यात सामील झालेल्या आरंभीच्या गडांपैकी एक (सु. १६४६)",
     ),
     origin: t(
@@ -114,8 +121,8 @@ export const forts: Fort[] = [
     ),
     figure: shivaji,
     story: t(
-      "Torna and nearby Rajgad formed an early centre of Swarajya in the Maval hills. Torna is often called Shivaji’s first fort, taken in 1646; accounts differ on the order of those early acquisitions.",
-      "मावळातील तोरणा आणि शेजारचा राजगड हे सुरुवातीच्या स्वराज्याचे केंद्र होते. तोरणा हा शिवाजी महाराजांनी १६४६ मध्ये घेतलेला पहिला गड मानला जातो; मात्र आरंभीच्या गडांचा नेमका क्रम सर्व वृत्तान्तांत सारखा नाही.",
+      "Torna and nearby Rajgad formed an early centre of Swarajya in the Maval hills. Torna, taken in 1646, is often described as the first fort captured by Chhatrapati Shivaji Maharaj; accounts differ on the order of those early acquisitions.",
+      "मावळातील तोरणा आणि शेजारचा राजगड हे सुरुवातीच्या स्वराज्याचे केंद्र होते. तोरणा हा छत्रपती शिवाजी महाराजांनी १६४६ मध्ये घेतलेला पहिला गड मानला जातो; मात्र आरंभीच्या गडांचा नेमका क्रम सर्व वृत्तान्तांत सारखा नाही.",
     ),
     architecture: t(
       "The long fortified ridges of Budhla Machi and Zunjar Machi give the hill its sprawling outline. The Mengai shrine offers a more intimate sense of life inside the walls.",
@@ -156,13 +163,13 @@ export const forts: Fort[] = [
       "मुरुंबदेव स्वराज्याचे आरंभीचे केंद्र बनला (सु. १६४७)",
     ),
     origin: t(
-      "Murumbdev hill, expanded by Shivaji",
-      "मुरुंबदेवाचा डोंगर; शिवाजी महाराजांनी गड वाढवला",
+      "Murumbdev hill fort, expanded by Chhatrapati Shivaji Maharaj",
+      "मुरुंबदेवाचा डोंगर; छत्रपती शिवाजी महाराजांनी गडाचा विस्तार केला",
     ),
     figure: shivaji,
     story: t(
-      "For more than two decades the court governed from Rajgad before moving to Raigad. It was a family home as well: Rajaram was born here. The commonly cited 1647 marks the early occupation, not a documented inauguration of the capital.",
-      "राजधानी रायगडावर हलण्यापूर्वी दोन दशकांहून अधिक काळ राजगडावरून कारभार चालत असे. हा राजघराण्याचा निवासही होता; राजाराम महाराजांचा जन्म येथे झाला. प्रचलित १६४७ हे वर्ष आरंभीच्या ताब्याचे आहे, राजधानीच्या उद्घाटनाची निश्चित तारीख नव्हे.",
+      "For more than two decades the court governed from Rajgad before moving to Raigad. It was a family home as well: Chhatrapati Rajaram Maharaj was born here. The commonly cited 1647 marks the early occupation, not a documented inauguration of the capital.",
+      "राजधानी रायगडावर हलण्यापूर्वी दोन दशकांहून अधिक काळ राजगडावरून कारभार चालत असे. हा राजघराण्याचा निवासही होता; छत्रपती राजाराम महाराजांचा जन्म येथे झाला. प्रचलित १६४७ हे वर्ष आरंभीच्या ताब्याचे आहे, राजधानीच्या उद्घाटनाची निश्चित तारीख नव्हे.",
     ),
     architecture: t(
       "The balekilla, or upper citadel, rises above three fortified spurs: Padmavati, Suvela and Sanjivani. A lake and temple survive on Padmavati Machi.",
@@ -198,8 +205,8 @@ export const forts: Fort[] = [
     ),
     figure: shivaji,
     story: t(
-      "In June 1674 Shivaji was crowned Chhatrapati on this plateau. Compared with the earlier capital at Rajgad, Raigad preserves an unusually legible public space: one can still see where the court assembled and where the throne stood.",
-      "जून १६७४ मध्ये या पठारावर राज्याभिषेक होऊन शिवाजी महाराज छत्रपती झाले. आधीच्या राजगडाच्या तुलनेत रायगडावर दरबाराची जागा आजही स्पष्ट ओळखता येते: राजसभा कुठे भरत असे आणि सिंहासन कुठे होते, हे दिसते.",
+      "The coronation of Chhatrapati Shivaji Maharaj took place on this plateau in June 1674. Compared with the earlier capital at Rajgad, Raigad preserves an unusually legible public space: one can still see where the court assembled and where the throne stood.",
+      "जून १६७४ मध्ये या पठारावर छत्रपती शिवाजी महाराजांचा राज्याभिषेक झाला. आधीच्या राजगडाच्या तुलनेत रायगडावर दरबाराची जागा आजही स्पष्ट ओळखता येते: राजसभा कुठे भरत असे आणि सिंहासन कुठे होते, हे दिसते.",
     ),
     architecture: t(
       "The Maha Darwaja marks the ascent to the plateau. Higher up, the Nagarkhana gateway frames the royal court; the throne seen today is a replica. Nearby Gangasagar is an artificial lake.",
@@ -232,13 +239,16 @@ export const forts: Fort[] = [
     confidence: "verified",
     event: t("Encounter with Afzal Khan", "अफजलखानाशी भेट"),
     origin: t(
-      "Commissioned by Shivaji, 1656",
-      "शिवाजी महाराजांच्या आज्ञेने बांधला, १६५६",
+      "Commissioned by Chhatrapati Shivaji Maharaj, 1656",
+      "छत्रपती शिवाजी महाराजांच्या आज्ञेने बांधला, १६५६",
     ),
-    figure: t("Shivaji Maharaj and Afzal Khan", "शिवाजी महाराज आणि अफजलखान"),
+    figure: t(
+      "Chhatrapati Shivaji Maharaj and Afzal Khan",
+      "छत्रपती शिवाजी महाराज आणि अफजलखान",
+    ),
     story: t(
-      "In November 1659 Shivaji met the Bijapur commander Afzal Khan below Pratapgad. Khan died and Bijapur’s army was defeated. The victory changed the balance of power in Javli; later retellings vary in their details of the meeting.",
-      "नोव्हेंबर १६५९ मध्ये प्रतापगडाच्या पायथ्याशी शिवाजी महाराज आणि विजापूरचा सरदार अफजलखान यांची भेट झाली. खानाचा मृत्यू झाला आणि विजापूरच्या फौजेचा पराभव झाला. जावळीतील सत्तासंबंध बदलले; भेटीचे तपशील मात्र नंतरच्या कथनांत वेगवेगळे येतात.",
+      "In November 1659, Chhatrapati Shivaji Maharaj met the Bijapur commander Afzal Khan below Pratapgad. Afzal Khan died and Bijapur’s army was defeated. The outcome changed the balance of power in Javli; later retellings vary in their details of the meeting.",
+      "नोव्हेंबर १६५९ मध्ये प्रतापगडाच्या पायथ्याशी छत्रपती शिवाजी महाराज आणि विजापूरचे सरदार अफजलखान यांची भेट झाली. अफजलखान यांचा मृत्यू झाला आणि विजापूरच्या फौजेचा पराभव झाला. जावळीतील सत्तासंबंध बदलले; भेटीचे तपशील मात्र नंतरच्या कथनांत वेगवेगळे येतात.",
     ),
     architecture: t(
       "Upper and lower enclosures occupy different levels of the wooded hill. The Bhavani temple gives the lower enclosure a religious as well as a civic identity.",
@@ -268,21 +278,21 @@ export const forts: Fort[] = [
     year: 1670,
     confidence: "verified",
     event: t(
-      "Kondhana retaken; Tanaji Malusare dies",
-      "कोंढाणा पुन्हा स्वराज्यात; तानाजी मालुसरे धारातीर्थी",
+      "Kondhana regained; Subhedar Tanaji Malusare falls in battle",
+      "कोंढाणा पुन्हा स्वराज्यात; सुभेदार तानाजी मालुसरे धारातीर्थी",
     ),
     origin: t(
       "Older fort known as Kondhana",
       "कोंढाणा नावाने ओळखला जाणारा जुना गड",
     ),
-    figure: t("Tanaji Malusare", "तानाजी मालुसरे"),
+    figure: t("Subhedar Tanaji Malusare", "सुभेदार तानाजी मालुसरे"),
     story: t(
-      "Tanaji Malusare died in the Maratha recovery of Kondhana from the Mughals in 1670. His memory lives in Marathi ballads. The monitor lizard in popular versions belongs to storytelling, not to the securely documented facts of the battle.",
-      "१६७० मध्ये मुघलांकडून कोंढाणा परत घेताना तानाजी मालुसरे धारातीर्थी पडले. मराठी पोवाड्यांत त्यांची स्मृती जिवंत आहे. प्रचलित कथेतली घोरपड हा लोकपरंपरेचा भाग आहे; ती लढाईतील सिद्ध घटना नव्हे.",
+      "Subhedar Tanaji Malusare fell in battle as the Marathas regained Kondhana from the Mughals in 1670. His memory lives in Marathi ballads. The monitor lizard in popular versions belongs to storytelling, not to the securely documented facts of the battle.",
+      "१६७० मध्ये मुघलांकडून कोंढाणा परत घेताना सुभेदार तानाजी मालुसरे धारातीर्थी पडले. मराठी पोवाड्यांत त्यांची स्मृती जिवंत आहे. प्रचलित कथेतली घोरपड हा लोकपरंपरेचा भाग आहे; ती लढाईतील सिद्ध घटना नव्हे.",
     ),
     architecture: t(
-      "The Pune and Kalyan gateways retain their stone arches. Memorials on the plateau commemorate Tanaji and Chhatrapati Rajaram, whose stories belong to different generations.",
-      "पुणे दरवाजा आणि कल्याण दरवाजाच्या दगडी कमानी टिकून आहेत. पठारावरील स्मारके दोन वेगळ्या पिढ्यांची आठवण जपतात: तानाजी मालुसरे आणि छत्रपती राजाराम.",
+      "The Pune and Kalyan gateways retain their stone arches. Memorials on the plateau commemorate Subhedar Tanaji Malusare and Chhatrapati Rajaram Maharaj, whose stories belong to different generations.",
+      "पुणे दरवाजा आणि कल्याण दरवाजाच्या दगडी कमानी टिकून आहेत. पठारावरील स्मारके सुभेदार तानाजी मालुसरे आणि छत्रपती राजाराम महाराज या दोन वेगळ्या पिढ्यांतील व्यक्तींची स्मृती जपतात.",
     ),
     difficulty: t("Moderate on foot", "पायी मध्यम चढाई"),
     visit: t(
@@ -308,10 +318,13 @@ export const forts: Fort[] = [
     confidence: "verified",
     event: t("Treaty of Purandar", "पुरंदरचा तह"),
     origin: t("Medieval Deccan stronghold", "मध्ययुगीन दख्खनमधील गड"),
-    figure: t("Murarbaji Deshpande and Jai Singh", "मुरारबाजी देशपांडे आणि जयसिंग"),
+    figure: t(
+      "Fort commander Murarbaji Deshpande and Raja Jai Singh I",
+      "किल्लेदार मुरारबाजी देशपांडे आणि राजे जयसिंग",
+    ),
     story: t(
-      "Murarbaji Deshpande died during the Mughal siege of 1665. The treaty negotiated by Shivaji and Jai Singh required the transfer of 23 forts to the Mughals. Purandar also figures in the family history of the kingdom as Sambhaji’s birthplace.",
-      "१६६५ च्या मुघल वेढ्यात मुरारबाजी देशपांडे धारातीर्थी पडले. शिवाजी महाराज आणि जयसिंग यांच्यात झालेल्या तहानुसार २३ किल्ले मुघलांना द्यावे लागले. याच गडावर संभाजी महाराजांचा जन्म झाला होता.",
+      "Fort commander Murarbaji Deshpande fell during the Mughal siege of 1665. The treaty negotiated by Chhatrapati Shivaji Maharaj and Raja Jai Singh I required the transfer of 23 forts to the Mughals. Purandar is also the birthplace of Chhatrapati Sambhaji Maharaj.",
+      "१६६५ च्या मुघल वेढ्यात किल्लेदार मुरारबाजी देशपांडे धारातीर्थी पडले. छत्रपती शिवाजी महाराज आणि राजे जयसिंग यांच्यात झालेल्या तहानुसार २३ किल्ले मुघलांना द्यावे लागले. याच गडावर छत्रपती संभाजी महाराजांचा जन्म झाला होता.",
     ),
     architecture: t(
       "Purandar and smaller Vajragad are neighbouring forts, not two names for the same summit. On Purandar, the Dilli Darwaza and the Kedareshwar shrine stand at different stages of the climb.",
@@ -345,12 +358,12 @@ export const forts: Fort[] = [
       "शिलाहारकालीन गड; आदिलशाहीत विस्तार",
     ),
     figure: t(
-      "Shivaji Maharaj and Siddi Jauhar",
-      "शिवाजी महाराज आणि सिद्दी जौहर",
+      "Chhatrapati Shivaji Maharaj and Siddi Jauhar",
+      "छत्रपती शिवाजी महाराज आणि सिद्दी जौहर",
     ),
     story: t(
-      "In 1660 Siddi Jauhar besieged this plateau fort on behalf of Bijapur. Shivaji left for Vishalgad. Although the two forts are linked in public memory, Pavan Khind, where Baji Prabhu is commemorated, is a separate place.",
-      "१६६० मध्ये विजापूरच्या वतीने सिद्दी जौहरने पन्हाळ्याला वेढा घातला. शिवाजी महाराज पन्हाळ्यावरून विशाळगडाकडे निघाले. दोन्ही गड या प्रसंगाने जोडलेले असले, तरी बाजीप्रभूंची स्मृती जपणारी पावनखिंड ही स्वतंत्र जागा आहे.",
+      "In 1660, Bijapur commander Siddi Jauhar besieged this plateau fort. Chhatrapati Shivaji Maharaj left for Vishalgad. Although the two forts are linked in public memory, Pavan Khind, where Baji Prabhu Deshpande is commemorated, is a separate place.",
+      "१६६० मध्ये विजापूरचे सरदार सिद्दी जौहर यांनी पन्हाळ्याला वेढा घातला. छत्रपती शिवाजी महाराज पन्हाळ्यावरून विशाळगडाकडे निघाले. दोन्ही गड या प्रसंगाने जोडलेले असले, तरी बाजीप्रभू देशपांडे यांची स्मृती जपणारी पावनखिंड ही स्वतंत्र जागा आहे.",
     ),
     architecture: t(
       "The Ambarkhana granaries and Andhar Bavadi well tell a story of feeding and watering a hill settlement. The Teen Darwaza gateway is one of the best-known surviving landmarks.",
@@ -382,12 +395,15 @@ export const forts: Fort[] = [
     elevation: null,
     year: 1660,
     confidence: "verified",
-    event: t("Shivaji reaches Vishalgad", "शिवाजी महाराज विशाळगडावर पोहोचले"),
+    event: t(
+      "Chhatrapati Shivaji Maharaj reaches Vishalgad",
+      "छत्रपती शिवाजी महाराज विशाळगडावर पोहोचले",
+    ),
     origin: t("Medieval hill fort known as Khelna", "खेळणा नावाचा मध्ययुगीन गड"),
     figure: t("Baji Prabhu Deshpande", "बाजीप्रभू देशपांडे"),
     story: t(
-      "Vishalgad was the destination of Shivaji’s journey from besieged Panhala in 1660. Baji Prabhu’s death at the pass now called Pavan Khind became central to the memory of that journey; the pass is not inside the fort.",
-      "१६६० मध्ये पन्हाळ्याच्या वेढ्यातून निघालेल्या शिवाजी महाराजांचे गंतव्य विशाळगड होते. आज पावनखिंड म्हणून ओळखल्या जाणाऱ्या खिंडीत बाजीप्रभूंनी प्राण दिले. ती खिंड विशाळगडाच्या आवारात नाही.",
+      "Chhatrapati Shivaji Maharaj travelled to Vishalgad from besieged Panhala in 1660. Baji Prabhu Deshpande fell defending the pass now called Pavan Khind, a place of remembrance outside the fort.",
+      "१६६० मध्ये छत्रपती शिवाजी महाराज पन्हाळ्याच्या वेढ्यातून निघून विशाळगडावर पोहोचले. आज पावनखिंड म्हणून ओळखल्या जाणाऱ्या खिंडीचे रक्षण करताना बाजीप्रभू देशपांडे धारातीर्थी पडले. हे स्मृतिस्थळ गडाच्या आवाराबाहेर आहे.",
     ),
     architecture: t(
       "Fragments of masonry, water storage and places of worship survive on the steep-sided hill. They are remains of a settlement occupied over many centuries, not one building campaign.",
@@ -425,8 +441,8 @@ export const forts: Fort[] = [
       "जुना गड; पेशवेकाळात काही बांधकामांची भर",
     ),
     figure: t(
-      "Shivaji Maharaj; later Nana Phadnavis",
-      "शिवाजी महाराज; पुढे नाना फडणीस",
+      "Chhatrapati Shivaji Maharaj; later Nana Phadnavis",
+      "छत्रपती शिवाजी महाराज; पुढे नाना फडणीस",
     ),
     story: t(
       "Above the routes linking the coast with the Deccan plateau, Lohagad served as a treasury. Ceded under the 1665 settlement, it returned to Maratha control in 1670. Its later waterworks also recall the period of Nana Phadnavis.",
@@ -460,13 +476,13 @@ export const forts: Fort[] = [
     confidence: "verified",
     event: t("Construction begins on Kurte island", "कुरटे बेटावर बांधकामास सुरुवात"),
     origin: t(
-      "Commissioned by Shivaji, 1664",
-      "शिवाजी महाराजांच्या आज्ञेने बांधकाम सुरू, १६६४",
+      "Commissioned by Chhatrapati Shivaji Maharaj, 1664",
+      "छत्रपती शिवाजी महाराजांच्या आज्ञेने बांधकाम सुरू, १६६४",
     ),
     figure: shivaji,
     story: t(
-      "Off Malvan, Shivaji commissioned an island fort in 1664 as part of a navy rooted in the Konkan ports. Building took several years. The temple dedicated to Shivaji inside the walls belongs to the fort’s continuing life as a place of worship.",
-      "कोकणातील बंदरांवर आधारलेल्या आरमारासाठी शिवाजी महाराजांनी १६६४ मध्ये मालवणसमोरील बेटावर किल्ला बांधण्यास सुरुवात केली. बांधकाम काही वर्षे चालले. तटांच्या आतले शिवराजेश्वर मंदिर गडावरील जिवंत उपासनापरंपरेची साक्ष देते.",
+      "Chhatrapati Shivaji Maharaj commissioned the island fort off Malvan in 1664 to support the navy rooted in the Konkan ports. Building took several years. The Shri Shivrajeshwar Temple inside the walls remains a place of worship.",
+      "कोकणातील बंदरांवर आधारलेल्या आरमारासाठी छत्रपती शिवाजी महाराजांनी १६६४ मध्ये मालवणसमोरील बेटावर किल्ला बांधण्यास सुरुवात केली. बांधकाम काही वर्षे चालले. तटांच्या आतले श्री शिवराजेश्वर मंदिर गडावरील जिवंत उपासनापरंपरेची साक्ष देते.",
     ),
     architecture: t(
       "Rounded bastions and an angled gateway follow the island’s rocky shore. Freshwater wells inside the walls distinguish the water used by residents from the salt water surrounding them.",
@@ -500,20 +516,20 @@ export const forts: Fort[] = [
     year: 1653,
     confidence: "disputed",
     event: t(
-      "Shivaji takes the older coastal fort (commonly dated 1653)",
-      "किनाऱ्यावरील जुना किल्ला शिवाजी महाराजांच्या ताब्यात (प्रचलित वर्ष १६५३)",
+      "The coastal fort comes under Chhatrapati Shivaji Maharaj (commonly dated 1653)",
+      "किनाऱ्यावरील जुना किल्ला छत्रपती शिवाजी महाराजांच्या ताब्यात (प्रचलित वर्ष १६५३)",
     ),
     origin: t(
-      "Older Gheria fort; expanded under Shivaji",
-      "घेरिया नावाचा जुना किल्ला; शिवकाळात विस्तार",
+      "Older Gheria fort; expanded under Chhatrapati Shivaji Maharaj",
+      "घेरिया नावाचा जुना किल्ला; छत्रपती शिवाजी महाराजांच्या काळात विस्तार",
     ),
     figure: t(
-      "Shivaji Maharaj and the Angre family",
-      "शिवाजी महाराज आणि आंग्रे घराणे",
+      "Chhatrapati Shivaji Maharaj and the Angre family",
+      "छत्रपती शिवाजी महाराज आणि आंग्रे घराणे",
     ),
     story: t(
-      "Unlike the island fort at Malvan, Vijaydurg occupies a headland at the mouth of Waghotan Creek. Shivaji enlarged the existing fort, which became an important Maratha naval base. The later Angre dock on the creek belongs to that wider maritime landscape.",
-      "मालवणच्या बेटावरील किल्ल्यापेक्षा विजयदुर्गाचे स्थान वेगळे आहे: तो वाघोटण खाडीच्या मुखाशी भूशिरावर आहे. शिवाजी महाराजांनी जुन्या गडाचा विस्तार केला आणि तो आरमाराचा महत्त्वाचा तळ झाला. पुढील आंग्रेकालीन गोदी याच खाडीच्या परिसरात होती.",
+      "Unlike the island fort at Malvan, Vijaydurg occupies a headland at the mouth of Waghotan Creek. Chhatrapati Shivaji Maharaj enlarged the existing fort, which became an important Maratha naval base. The later Angre dock on the creek belongs to that wider maritime landscape.",
+      "मालवणच्या बेटावरील किल्ल्यापेक्षा विजयदुर्गाचे स्थान वेगळे आहे: तो वाघोटण खाडीच्या मुखाशी भूशिरावर आहे. छत्रपती शिवाजी महाराजांनी जुन्या गडाचा विस्तार केला आणि तो आरमाराचा महत्त्वाचा तळ झाला. पुढील आंग्रेकालीन गोदी याच खाडीच्या परिसरात होती.",
     ),
     architecture: t(
       "Three circuits of fortification enclose the headland. Archaeologists have also studied submerged stone formations nearby; whether one of them was a purpose-built wall remains debated.",
@@ -559,10 +575,10 @@ export const forts: Fort[] = [
       "Seventeenth-century works; first builder uncertain",
       "सतराव्या शतकातील बांधकाम; मूळ बांधणाऱ्याबद्दल मतभेद",
     ),
-    figure: t("Kanhoji Angre", "कान्होजी आंग्रे"),
+    figure: kanhoji,
     story: t(
-      "The island off Harnai belonged to the port network later associated with the Angre admirals. Accounts differ on whether Shivaji built anew or enlarged an earlier Bijapur fort, so no foundation year is assigned here.",
-      "हर्णैसमोरील हे बेट पुढे आंग्रे घराण्याच्या आरमारी बंदरांच्या जाळ्याचा भाग होते. शिवाजी महाराजांनी नवा किल्ला बांधला की आधीच्या आदिलशाही गडाचा विस्तार केला, याविषयी मतभेद आहेत. म्हणून स्थापनेचे निश्चित वर्ष दिलेले नाही.",
+      "The island off Harnai belonged to the port network later associated with the Angre admirals. Accounts differ on whether Chhatrapati Shivaji Maharaj built anew or enlarged an earlier Bijapur fort, so no foundation year is assigned here.",
+      "हर्णैसमोरील हे बेट पुढे आंग्रे घराण्याच्या आरमारी बंदरांच्या जाळ्याचा भाग होते. छत्रपती शिवाजी महाराजांनी नवा किल्ला बांधला की आधीच्या आदिलशाही गडाचा विस्तार केला, याविषयी मतभेद आहेत. म्हणून स्थापनेचे निश्चित वर्ष दिलेले नाही.",
     ),
     architecture: t(
       "The island’s enclosure is separate from the smaller mainland forts at Harnai. Look across the water and the two parts of this historic harbour can be read together.",
@@ -609,10 +625,10 @@ export const forts: Fort[] = [
       "Seventeenth-century tidal fort",
       "सतराव्या शतकातील भरती-ओहोटीच्या क्षेत्रातला किल्ला",
     ),
-    figure: t("Kanhoji Angre", "कान्होजी आंग्रे"),
+    figure: kanhoji,
     story: t(
-      "Shivaji and his successor Sambhaji are both associated with work on Kolaba. Accounts give different dates for the earliest building, so 1680 should not be read as its certain foundation year. It later became Kanhoji Angre’s principal naval base.",
-      "कुलाब्याच्या बांधकामाशी शिवाजी महाराज आणि त्यांचे उत्तराधिकारी संभाजी महाराज या दोघांचा संबंध येतो. पहिल्या बांधकामाच्या तारखा वेगवेगळ्या दिल्या जातात; १६८० हे निश्चित स्थापना वर्ष नव्हे. पुढे हा कान्होजी आंग्रे यांचा प्रमुख आरमारी तळ बनला.",
+      "Chhatrapati Shivaji Maharaj and his successor, Chhatrapati Sambhaji Maharaj, are both associated with work on Kolaba. Accounts give different dates for the earliest building, so 1680 should not be read as its certain foundation year. It later became Admiral Kanhoji Angre’s principal naval base.",
+      "कुलाब्याच्या बांधकामाशी छत्रपती शिवाजी महाराज आणि त्यांचे उत्तराधिकारी छत्रपती संभाजी महाराज या दोघांचा संबंध येतो. पहिल्या बांधकामाच्या तारखा वेगवेगळ्या दिल्या जातात; १६८० हे निश्चित स्थापना वर्ष नव्हे. पुढे हा सरखेल कान्होजी आंग्रे यांचा प्रमुख आरमारी तळ बनला.",
     ),
     architecture: t(
       "One gateway faces Alibag and the other the sea. The freshwater wells within the enclosure are a reminder that the fort had to support a resident community.",
@@ -646,7 +662,7 @@ export const forts: Fort[] = [
       "Medieval fort in the town of Chakan",
       "चाकण शहरातील मध्ययुगीन भुईकोट",
     ),
-    figure: t("Firangoji Narsala", "फिरंगोजी नरसाळा"),
+    figure: t("Fort commander Firangoji Narsala", "किल्लेदार फिरंगोजी नरसाळा"),
     story: t(
       "In 1660 Firangoji Narsala commanded Chakan during a prolonged siege by Shaista Khan’s Mughal army. The fort eventually fell. Unlike the hill capitals, this stronghold stood on level ground amid the settlements north of Pune.",
       "१६६० मध्ये शाहिस्तेखानाच्या मुघल फौजेने चाकणला दीर्घ वेढा घातला तेव्हा फिरंगोजी नरसाळा किल्लेदार होते. अखेर गड मुघलांकडे गेला. डोंगरावरील राजधान्यांपेक्षा हा गड वेगळा होता: पुण्याच्या उत्तरेला वस्तीच्या सपाट प्रदेशात उभारलेला हा भुईकोट आहे.",

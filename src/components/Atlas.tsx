@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   ArrowDownToLine,
@@ -33,6 +33,8 @@ import { exportPassport } from "../lib/passport";
 import Relief from "./Relief";
 import { Engraving } from "./Engraving";
 import { GoogleView, googleLinks } from "./GoogleView";
+import { Awakening } from "./Awakening";
+import { BhagwaFlag } from "./BhagwaFlag";
 const Diorama = dynamic(() => import("./Diorama"), { ssr: false });
 const typeName = {
   hill: ["Hill", "गिरिदुर्ग"],
@@ -115,6 +117,22 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
   const search = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const [card, setCard] = useState<{ key: string; file: File } | null>(null);
+  const [intro, setIntro] = useState(false),
+    [arrived, setArrived] = useState(false);
+  const endIntro = useCallback(() => {
+    setIntro(false);
+    setArrived(true);
+    delete document.documentElement.dataset.intro;
+    try {
+      localStorage.setItem("swarajya.awakened", "1");
+    } catch {}
+  }, []);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (document.documentElement.dataset.intro === "play") setIntro(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   const cardKey = `${lang}:${visited.join(",")}`;
   const [sheetHeight, setSheetHeight] = useState(59);
   const sheetDrag = useRef<{
@@ -279,6 +297,15 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
     Y(1630);
     U((v) => v + 1);
   }
+  function replayIntro() {
+    stopStory();
+    closeFort();
+    I(false);
+    W(true);
+    setArrived(false);
+    document.documentElement.dataset.intro = "play";
+    setIntro(true);
+  }
   function scrub(v: number) {
     closeFort();
     W(false);
@@ -325,6 +352,7 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
   }
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
+      if (intro) return;
       if (e.key === "Escape" && !diorama && !passport) {
         closeLayer();
         search.current?.blur();
@@ -441,7 +469,10 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
           welcome={welcome}
           home={home}
           onPick={pick}
-          onInteract={() => W(false)}
+          onInteract={() => {
+            W(false);
+            if (intro) endIntro();
+          }}
           trail={
             routeKey === "panhala" && beat > 0
               ? [bySlug("panhala")!, bySlug("vishalgad")!]
@@ -449,7 +480,9 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
           }
           activeYear={tour ? year : null}
           onBasemap={setSatellite}
+          awakening={intro}
         />
+        {intro && <Awakening lang={lang} onDone={endIntro} />}
         <div className="map-heading">
           <span className="live-dot" />
           {satellite
@@ -488,16 +521,24 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
           })}
         </nav>
         {welcome && (
-          <section className="hero">
-            <div className="eyebrow brass">
-              <span className="rule" />
-              {t("THE SWARAJYA COLLECTION", "स्वराज्य दुर्गसंग्रह")}
+          <section className={"hero" + (arrived ? " arrive" : "")}>
+            <div className="hero-crest">
+              <BhagwaFlag
+                className="hero-flag"
+                unfurlDelay={arrived ? 200 : undefined}
+              />
+              <div className="eyebrow brass">
+                <span className="rule" />
+                {t("THE SWARAJYA COLLECTION", "स्वराज्य दुर्गसंग्रह")}
+              </div>
             </div>
             <h1>
-              {t("Forts of", "किल्ले")}
-              <br />
-              <em>{t("Swarajya", "स्वराज्याचे")}</em>
-              <span>.</span>
+              <span className="hero-mr" lang="mr">
+                स्वराज्य
+              </span>
+              <span className="hero-en">
+                {t("The Forts of Swarajya", "स्वराज्याचे दुर्गवैभव")}
+              </span>
             </h1>
             <p>
               {t(
@@ -518,6 +559,10 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
             <div className="hero-foot">
               <span>15</span> {t("ICONIC FORTS", "ऐतिहासिक किल्ले")}
               <i /> <span>50</span> {t("YEARS OF HISTORY", "वर्षांचा इतिहास")}
+              <button className="replay" onClick={replayIntro}>
+                <RotateCcw size={12} />
+                {t("Replay the awakening", "जागर पुन्हा पहा")}
+              </button>
             </div>
           </section>
         )}

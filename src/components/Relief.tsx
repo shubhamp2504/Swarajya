@@ -13,6 +13,7 @@ import {
 import type { Fort, Lang } from "../data/types";
 import { forts } from "../data/forts";
 import { Engraving } from "./Engraving";
+import { awakeningOrder } from "../lib/awakening";
 
 type Props = {
   forts: Fort[];
@@ -25,7 +26,35 @@ type Props = {
   trail: Fort[];
   activeYear: number | null;
   onBasemap?: (satellite: boolean) => void;
+  awakening?: boolean;
 };
+const dawn = {
+  "sky-color": "#17263a",
+  "horizon-color": "#f2a65a",
+  "fog-color": "#e9b98a",
+  "sky-horizon-blend": 0.62,
+  "horizon-fog-blend": 0.7,
+  "fog-ground-blend": 0.82,
+  "atmosphere-blend": 0,
+};
+const night = {
+  ...dawn,
+  "sky-color": "#04060c",
+  "horizon-color": "#3a1f14",
+  "fog-color": "#1a120c",
+};
+const mix = (a: string, b: string, k: number) =>
+  "#" +
+  [1, 3, 5]
+    .map((i) =>
+      Math.round(
+        parseInt(a.slice(i, i + 2), 16) * (1 - k) +
+          parseInt(b.slice(i, i + 2), 16) * k,
+      )
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
 const bounds = [67.5, 12.5545635286, 78.75, 23.2413461024] as [
   number,
   number,
@@ -151,6 +180,7 @@ export default function Relief(p: Props) {
           ...framing(w, h, newest.current.welcome),
           minZoom: 5.8,
           maxZoom: 15,
+          maxPitch: 70,
           maxBounds: [
             [68, 13],
             [78, 23],
@@ -319,6 +349,7 @@ export default function Relief(p: Props) {
               source: sat ? "hd" : "elevation",
               exaggeration: sat ? 1.35 : 1.5,
             },
+            sky: newest.current.awakening ? night : dawn,
           },
         });
         live.current = m;
@@ -492,6 +523,60 @@ export default function Relief(p: Props) {
       m.off("idle", settle);
     };
   }, [p.focus, p.home, p.welcome, ready, flat, basemap]);
+  const awakening = !!p.awakening,
+    played = useRef(false);
+  useEffect(() => {
+    const m = live.current;
+    if (!m || !ready) return;
+    const el = m.getContainer();
+    const home = framing(el.clientWidth, el.clientHeight, p.welcome);
+    if (!awakening) {
+      m.setSky(dawn);
+      if (played.current) {
+        played.current = false;
+        m.easeTo({ ...home, duration: 2400 });
+      }
+      return;
+    }
+    played.current = true;
+    // Night over the Sahyadri: the camera sweeps low across the fort belt
+    // while dawn breaks, then settles on the welcome view when it ends.
+    const belt: [number, number] = [73.6, 17.72],
+      mobile = el.clientWidth < 720;
+    m.jumpTo({
+      center: [belt[0] - 0.35, belt[1] - 0.55],
+      zoom: home.zoom - 0.05,
+      pitch: 66,
+      bearing: -40,
+    });
+    m.easeTo({
+      center: belt,
+      zoom: home.zoom + (mobile ? -0.15 : 0.05),
+      pitch: 46,
+      bearing: -12,
+      offset: mobile
+        ? [0, el.clientHeight * 0.2]
+        : [Math.min(160, el.clientWidth * 0.12), 0],
+      duration: 8800,
+      easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+    });
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - start - 2400) / 5600));
+      m.setSky({
+        ...dawn,
+        "sky-color": mix(night["sky-color"], dawn["sky-color"], k),
+        "horizon-color": mix(night["horizon-color"], dawn["horizon-color"], k),
+        "fog-color": mix(night["fog-color"], dawn["fog-color"], k),
+      });
+      if (k < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+    // The welcome framing is read once when the intro starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awakening, ready]);
   const [w, h] = size,
     home = framing(w, h, p.welcome),
     scale = 512 * 2 ** ((p.focus ? 8 : home.zoom) + offset);
@@ -545,7 +630,7 @@ export default function Relief(p: Props) {
   }
   return (
     <div
-      className="relief"
+      className={"relief" + (awakening ? " awakening" : "")}
       data-mode={ready && !failure ? "terrain" : "illustrated"}
       data-basemap={satelliteOn ? "satellite" : "atlas"}
     >
@@ -580,6 +665,26 @@ export default function Relief(p: Props) {
       />
       <div className="map-grain" />
       <div className={"map-shade " + (p.welcome ? "opening" : "")} />
+      {awakening && (
+        <>
+          <div className="night-veil" aria-hidden="true" />
+          <div className="valley-mist" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          <svg className="beacon-line" aria-hidden="true">
+            <polyline
+              pathLength="1"
+              points={awakeningOrder
+                .map((slug) =>
+                  xy(forts.find((f) => f.slug === slug)!.coords).join(","),
+                )
+                .join(" ")}
+            />
+          </svg>
+        </>
+      )}
       <div className="map-writing" aria-hidden="true">
         {geography.map(([en, mt, x, y, cls]) => {
           const pos = xy([x, y]);
@@ -617,7 +722,13 @@ export default function Relief(p: Props) {
             aria-label={f.name[p.lang]}
             title={f.name[p.lang]}
             className={`pin ${label ? "named" : ""} ${f.type} ${f.slug === p.focus?.slug ? "selected" : ""} ${p.activeYear !== null && f.year !== null && f.year > p.activeYear ? "later" : ""}`}
-            style={{ left: x, top: y }}
+            style={
+              {
+                left: x,
+                top: y,
+                "--i": awakeningOrder.indexOf(f.slug),
+              } as React.CSSProperties
+            }
             onClick={() => p.onPick(f)}
           >
             {label &&
@@ -642,11 +753,11 @@ export default function Relief(p: Props) {
             <path
               d="m20 2 5 18 13 4-13 4-5 18-5-18-13-4 13-4Z"
               fill="#ecd7a7"
-              stroke="#5d634d"
+              stroke="#7a5521"
             />
             <path
               d="M20 2v22l5-4Zm18 22H20l5 4ZM20 46V24l-5 4ZM2 24h18l-5-4Z"
-              fill="#536953"
+              fill="#c8470f"
             />
           </svg>
         </span>

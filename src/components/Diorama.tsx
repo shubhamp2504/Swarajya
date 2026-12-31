@@ -1,607 +1,743 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import * as T from "three";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { Fort, Lang } from "../data/types";
+import { landmarkNotes } from "../data/landmarks";
 import css from "./Diorama.module.css";
 
-type Slug = "raigad" | "sindhudurg";
-type Lang = "en" | "mr";
-type Props = { slug: Slug; lang: Lang; onClose: () => void };
-type Point = {
-  at: [number, number, number];
+type Props = {
+  fort: Fort;
+  lang: Lang;
+  initialPoiId?: string;
+  onClose: () => void;
+};
+
+type StyleMode = "satellite" | "relief";
+
+type LayoutFeature =
+  | {
+      type: "Feature";
+      geometry: { type: "Point"; coordinates: [number, number] };
+      properties: {
+        kind: "poi";
+        id: string;
+        name: string;
+        mr?: string;
+        cat: string;
+        ele?: number;
+      };
+    }
+  | {
+      type: "Feature";
+      geometry: { type: "LineString"; coordinates: [number, number][] };
+      properties: { kind: "wall" | "trail" | "steps"; name?: string };
+    }
+  | {
+      type: "Feature";
+      geometry: { type: "Polygon"; coordinates: [number, number][][] };
+      properties: { kind: "water" | "building"; name?: string };
+    };
+
+type LayoutData = {
+  slug: string;
+  center: [number, number];
+  stats: { wall: number; hectares: number };
+  type: "FeatureCollection";
+  features: LayoutFeature[];
+};
+
+type ResolvedPoi = {
+  id: string;
+  coords: [number, number];
+  cat: string;
+  ele?: number;
   en: [string, string];
   mr: [string, string];
 };
-const features: Record<Slug, Point[]> = {
-  raigad: [
-    {
-      at: [0, 2.65, 3.65],
-      en: [
-        "Mahadarwaja",
-        "Twin rounded bastions frame the great gateway. Its stonework links the built fort to the dark basalt of the mountain.",
-      ],
-      mr: [
-        "महादरवाजा",
-        "दोन गोलाकार बुरुजांमध्ये महादरवाजा उभा आहे. त्याचे दगडी बांधकाम डोंगराच्या काळ्या कातळाशी एकरूप होते.",
-      ],
-    },
-    {
-      at: [1.55, 3.8, -0.45],
-      en: [
-        "Nagarkhana",
-        "The drum house marks the entrance to the royal court. Its tall façade stands apart from the low platforms of the palace precinct.",
-      ],
-      mr: [
-        "नगारखाना",
-        "राजदरबाराच्या प्रवेशस्थानी नगारखाना आहे. राजवाड्याच्या परिसरातील कमी उंचीच्या चौथऱ्यांमधून त्याचा उंच दर्शनी भाग उठून दिसतो.",
-      ],
-    },
-    {
-      at: [-2.65, 2, -0.4],
-      en: [
-        "Hilltop plateau",
-        "Terraces and courtyards follow the broad summit. Below them, bands of volcanic rock give the Sahyadri cliffs their stepped profile.",
-      ],
-      mr: [
-        "माथ्यावरील पठार",
-        "विस्तीर्ण माथ्यावर चौथरे आणि अंगणे आहेत. त्याखालील ज्वालामुखीजन्य खडकांच्या थरांमुळे सह्याद्रीच्या कड्यांना पायऱ्यांसारखा आकार दिसतो.",
-      ],
-    },
-  ],
-  sindhudurg: [
-    {
-      at: [3.85, 1.75, 1.65],
-      en: [
-        "Island ramparts",
-        "The masonry follows the rocky outline of Kurte island. Rounded bastions punctuate the long walls above the surf.",
-      ],
-      mr: [
-        "बेटाची तटबंदी",
-        "कुरटे बेटाच्या खडकाळ किनाऱ्याच्या आकारानुसार तटबंदी वळते. लाटांवर उभ्या असलेल्या लांब तटात गोलाकार बुरुज दिसतात.",
-      ],
-    },
-    {
-      at: [-1.6, 1.65, 3.0],
-      en: [
-        "Sea gate",
-        "The gateway is folded into the seaward wall. Seen as architecture, it reads as a quiet interruption in the continuous stone frontage.",
-      ],
-      mr: [
-        "समुद्राकडील दरवाजा",
-        "समुद्राकडील तटाच्या वळणात प्रवेशद्वार सामावले आहे. सलग दगडी बांधकामात त्याची कमान हलकेच उठून दिसते.",
-      ],
-    },
-    {
-      at: [-1.2, 2.1, -1.3],
-      en: [
-        "Island interior",
-        "Shrines and trees share the sheltered space inside the walls. Their smaller scale contrasts with the broad sweep of the coastal masonry.",
-      ],
-      mr: [
-        "बेटाचा अंतर्भाग",
-        "तटबंदीच्या आतील जागेत देवळे आणि झाडे आहेत. त्यांच्या तुलनेत किनाऱ्यावरील दगडी तटाची भव्यता उठून दिसते.",
-      ],
-    },
-  ],
+
+type BBox = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  cx: number;
+  cy: number;
+  spanXM: number;
+  spanYM: number;
+  metersPerUnit: number;
 };
+
+const SCENE_SPAN = 14;
+const TILE_SIZE = 256;
 
 const ui = {
   en: {
-    study: "ARCHITECTURAL STUDY",
-    raigad: "Raigad",
-    sindhudurg: "Sindhudurg",
-    note: "Interpretive model · Not surveyed or to scale",
+    study: "REAL 3D LAYOUT",
     close: "Close",
-    sound: "Ambient sound",
-    noSound: "Audio unavailable",
-    drag: "Drag to orbit · Pinch or scroll to zoom",
-    still: "Illustrated view · 3D unavailable",
-    sites: "Explore the architecture",
+    satellite: "Satellite",
+    relief: "Relief model",
+    walls: "Ramparts",
+    water: "Water",
+    buildings: "Structures",
+    trails: "Paths",
+    drag: "Drag to orbit · Scroll or pinch to zoom",
+    loading: "Loading real terrain & fort layout…",
+    sound: "Ambient",
+    noSound: "No audio",
     left: "Rotate left",
     right: "Rotate right",
     reset: "Reset view",
+    landmarks: "Mapped landmarks",
+    overview: "Overview",
+    prev: "Prev",
+    next: "Next",
+    ramparts: "mapped walls",
+    area: "enclosure",
+    fallbackNote: "Offline elevation fallback · showing surveyed 2D layout",
+    creditPrefix: "Real terrain & footprints:",
   },
   mr: {
-    study: "वास्तू अभ्यास",
-    raigad: "रायगड",
-    sindhudurg: "सिंधुदुर्ग",
-    note: "संकल्पनात्मक प्रतिकृती · सर्वेक्षणावर किंवा अचूक प्रमाणावर आधारित नाही",
+    study: "प्रत्यक्ष ३डी रचना",
     close: "बंद करा",
-    sound: "परिसराचा ध्वनी",
-    noSound: "ध्वनी उपलब्ध नाही",
-    drag: "फिरवण्यासाठी ओढा · झूम करण्यासाठी दोन बोटे वापरा किंवा स्क्रोल करा",
-    still: "सचित्र दृश्य · ३डी उपलब्ध नाही",
-    sites: "वास्तू जाणून घ्या",
+    satellite: "उपग्रह",
+    relief: "भूरूप प्रतिकृती",
+    walls: "तटबंदी",
+    water: "तलाव/टाकी",
+    buildings: "वास्तू",
+    trails: "वाटा",
+    drag: "फिरवण्यासाठी ओढा · झूम करण्यासाठी स्क्रोल करा",
+    loading: "प्रत्यक्ष भूरूप आणि गडाची रचना लोड होत आहे…",
+    sound: "परिसर ध्वनी",
+    noSound: "ध्वनी नाही",
     left: "डावीकडे फिरवा",
     right: "उजवीकडे फिरवा",
     reset: "मूळ दृश्य",
+    landmarks: "नोंदवलेली ठिकाणे",
+    overview: "आढावा",
+    prev: "मागे",
+    next: "पुढे",
+    ramparts: "तटबंदी",
+    area: "क्षेत्र",
+    fallbackNote: "उंची उपलब्ध नाही · उपलब्ध प्रत्यक्ष आराखडा दाखवत आहे",
+    creditPrefix: "प्रत्यक्ष भूरूप व आराखडा:",
   },
 };
 
-const TAU = Math.PI * 2;
-const radius = (a: number) =>
-  1 +
-  0.085 * Math.sin(3 * a + 0.5) +
-  0.058 * Math.cos(5 * a - 0.8) +
-  0.032 * Math.cos(8 * a);
+const catLabels: Record<string, { en: string; mr: string }> = {
+  gate: { en: "Gateway", mr: "दरवाजा" },
+  bastion: { en: "Bastion", mr: "बुरुज" },
+  water: { en: "Water", mr: "जलसाठा" },
+  temple: { en: "Temple", mr: "मंदिर" },
+  memorial: { en: "Memorial", mr: "समाधी / स्मारक" },
+  monument: { en: "Monument", mr: "स्मारक" },
+  structure: { en: "Structure", mr: "वास्तू" },
+  viewpoint: { en: "Viewpoint", mr: "टोक / दर्शन" },
+  cave: { en: "Cave", mr: "गुहा" },
+  peak: { en: "Summit", mr: "माथा" },
+  site: { en: "Site", mr: "स्थान" },
+  overview: { en: "Fort Layout", mr: "गड रचना" },
+};
 
-function construct(scene: T.Scene, sea: boolean) {
-  const cube = new T.BoxGeometry();
-  const round = new T.CylinderGeometry(1, 1, 1, 18);
-  const taper = new T.CylinderGeometry(0.9, 1, 1, 18);
-  const roof = new T.ConeGeometry(1, 1, 4);
-  const leaf = new T.IcosahedronGeometry(1, 0);
-  const tile = new T.MeshStandardMaterial({
-    roughness: 0.94,
-    flatShading: true,
-  });
-  const batches = new Map<
-    T.BufferGeometry,
-    { matrix: T.Matrix4; color: T.Color }[]
-  >();
-  const dummy = new T.Object3D();
-  const add = (
-    geo: T.BufferGeometry,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    color: string,
-    ry = 0,
-    rz = 0,
-  ) => {
-    dummy.position.set(x, y, z);
-    dummy.scale.set(w, h, d);
-    dummy.rotation.set(0, ry, rz);
-    dummy.updateMatrix();
-    if (!batches.has(geo)) batches.set(geo, []);
-    batches
-      .get(geo)!
-      .push({ matrix: dummy.matrix.clone(), color: new T.Color(color) });
-  };
-  const box = (
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    c: string,
-    ry = 0,
-    rz = 0,
-  ) => add(cube, x, y, z, w, h, d, c, ry, rz);
-  const stone = sea ? "#a18365" : "#8b7969",
-    cap = "#d2b68c",
-    dark = "#595652";
-  let seed = sea ? 46 : 218;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const base = sea ? 0.43 : 1.52;
-  // Irregular strata share a rim; vertex colours vary by facet, not by object.
-  const bands = sea
-    ? [
-        [-0.57, 1.14],
-        [-0.03, 1.1],
-        [0.19, 1.04],
-        [base, 1],
-      ]
-    : [
-        [-2.35, 1.19],
-        [-2.23, 1.22],
-        [-1.75, 1.17],
-        [-1.67, 1.17],
-        [-0.91, 1.09],
-        [-0.79, 1.1],
-        [0.02, 1.04],
-        [0.14, 1.06],
-        [0.92, 1.015],
-        [1.15, 1.03],
-        [base, 1],
-      ];
-  const palette = sea
-    ? ["#4f5654", "#8f806b", "#b59878"]
-    : [
-        "#514c48",
-        "#72675d",
-        "#4e4847",
-        "#69635e",
-        "#555151",
-        "#847262",
-        "#5e5853",
-        "#786756",
-        "#6e685b",
-        "#a58f67",
-      ];
-  const n = 64,
-    vertices: number[] = [],
-    colors: number[] = [];
-  const rim = (a: number, r: number, y: number) => [
-    5.35 * radius(a) * r * Math.cos(a),
-    y,
-    3.85 * radius(a) * r * Math.sin(a),
-  ];
-  const tri = (a: number[], b: number[], c: number[], color: string) => {
-    vertices.push(...a, ...b, ...c);
-    const tint = new T.Color(color).multiplyScalar(0.88 + 0.16 * random());
-    for (let i = 0; i < 3; i++) colors.push(tint.r, tint.g, tint.b);
-  };
-  const rings = bands.map(([y, r], j) =>
-    Array.from({ length: n }, (_, i) =>
-      rim(
-        (TAU * i) / n,
-        r,
-        j === bands.length - 1
-          ? y
-          : y +
-              0.13 * Math.sin(i * 0.66 + j * 0.37) +
-              0.09 * Math.cos(i * 0.28),
-      ),
-    ),
-  );
-  for (let j = 1; j < rings.length; j++)
-    for (let i = 0; i < n; i++) {
-      const k = (i + 1) % n,
-        lo = rings[j - 1],
-        hi = rings[j];
-      tri(lo[i], hi[i], lo[k], palette[j - 1]);
-      tri(hi[i], hi[k], lo[k], palette[j - 1]);
-    }
-  const top = rings[rings.length - 1];
-  for (let i = 0; i < n; i++)
-    tri([0, base, 0], top[(i + 1) % n], top[i], sea ? "#bda374" : "#aaa071");
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  scene.add(
-    new T.Mesh(
-      geo,
-      new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
-    ),
-  );
+// Web Mercator helpers in [0, 1] world space
+const lonToMX = (lon: number) => (lon + 180) / 360;
+const latToMY = (lat: number) => {
+  const rad = (lat * Math.PI) / 180;
+  return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+};
+const mXToLon = (x: number) => x * 360 - 180;
+const mYToLat = (y: number) =>
+  (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
-  const tower = (x: number, z: number, r: number, height: number) => {
-    add(taper, x, base + height / 2, z, r, height, r, stone);
-    for (const t of [0.27, 0.67, 0.95])
-      add(
-        round,
-        x,
-        base + height * t,
-        z,
-        r * (1 - 0.09 * t) + 0.025,
-        0.055,
-        r * (1 - 0.09 * t) + 0.025,
-        t === 0.95 ? cap : dark,
-      );
-    for (let j = 0; j < 12; j++) {
-      const a = (TAU * j) / 12;
-      box(
-        x + 0.8 * r * Math.sin(a),
-        base + height + 0.085,
-        z + 0.8 * r * Math.cos(a),
-        0.19,
-        0.19,
-        0.13,
-        stone,
-        a,
-      );
+function computeBBox(fort: Fort, layout: LayoutData): BBox {
+  let minLon = Infinity,
+    maxLon = -Infinity,
+    minLat = Infinity,
+    maxLat = -Infinity;
+
+  const include = ([lon, lat]: [number, number]) => {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  };
+
+  // Focus tightly on core fort features (ignore long approach trails)
+  for (const ft of layout.features) {
+    if (ft.properties.kind === "trail" || ft.properties.kind === "steps") continue;
+    if (ft.geometry.type === "Point") include(ft.geometry.coordinates);
+    else if (ft.geometry.type === "LineString")
+      ft.geometry.coordinates.forEach((c) => include(c));
+    else ft.geometry.coordinates[0].forEach((c) => include(c));
+  }
+
+  if (!Number.isFinite(minLon)) {
+    include(fort.coords);
+  }
+
+  const cosLat = Math.cos((fort.coords[1] * Math.PI) / 180);
+  const cx = (minLon + maxLon) / 2;
+  const cy = (minLat + maxLat) / 2;
+  let wM = (maxLon - minLon) * 111320 * cosLat;
+  let hM = (maxLat - minLat) * 110540;
+
+  // Give generous context around cliffs / coastline so the relief reads vividly
+  const minSpan = fort.type === "sea" ? 560 : fort.type === "land" ? 440 : 760;
+  const padFactor = fort.type === "hill" ? 1.45 : 1.55;
+  wM = Math.max(minSpan, wM * padFactor);
+  hM = Math.max(minSpan, hM * padFactor);
+
+  // Cap huge expanses (e.g. Panhala/Purandar wide rings) lightly to keep DEM & texture sharp
+  const maxSpan = 4200;
+  const maxDim = Math.max(wM, hM);
+  if (maxDim > maxSpan) {
+    const s = maxSpan / maxDim;
+    wM *= s;
+    hM *= s;
+  }
+
+  // Keep diorama rectangular (max 1.55:1 aspect) so it sits beautifully on the stage
+  if (wM / hM > 1.55) hM = wM / 1.55;
+  if (hM / wM > 1.55) wM = hM / 1.55;
+
+  const dLon = wM / (111320 * cosLat) / 2;
+  const dLat = hM / 110540 / 2;
+
+  return {
+    west: cx - dLon,
+    east: cx + dLon,
+    south: cy - dLat,
+    north: cy + dLat,
+    cx,
+    cy,
+    spanXM: wM,
+    spanYM: hM,
+    metersPerUnit: Math.max(wM, hM) / SCENE_SPAN,
+  };
+}
+
+function chooseZoom(maxSpanM: number, lat: number, maxTilesPerAxis: number, maxZoom: number) {
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  for (let z = maxZoom; z >= 11; z--) {
+    const tileMeters = (40075016.686 * cosLat) / Math.pow(2, z);
+    const needed = Math.ceil(maxSpanM / tileMeters) + 1;
+    if (needed <= maxTilesPerAxis) return z;
+  }
+  return 12;
+}
+
+function loadTileImage(url: string, signal: AbortSignal): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(null);
+      return;
     }
-  };
-  const wall = (a: number[], b: number[], height: number) => {
-    const dx = b[0] - a[0],
-      dz = b[2] - a[2],
-      len = Math.hypot(dx, dz),
-      rot = -Math.atan2(dz, dx);
-    const x = (a[0] + b[0]) / 2,
-      z = (a[2] + b[2]) / 2;
-    box(x, base + height / 2, z, len + 0.04, height, 0.26, stone, rot);
-    box(x, base + height - 0.025, z, len + 0.055, 0.07, 0.31, cap, rot);
-    const count = Math.max(1, Math.round(len / 0.37));
-    for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count;
-      box(
-        a[0] + t * dx,
-        base + height + 0.08,
-        a[2] + t * dz,
-        0.18,
-        0.17,
-        0.24,
-        stone,
-        rot,
-      );
-    }
-  };
-  const gate = (x: number, z: number, scale: number) => {
-    const s = scale,
-      y = base;
-    for (const sign of [-1, 1])
-      box(
-        x + sign * 0.58 * s,
-        y + 0.56 * s,
-        z,
-        0.43 * s,
-        1.12 * s,
-        0.63 * s,
-        stone,
-      );
-    for (let i = 0; i < 11; i++) {
-      const a = ((i + 0.5) * Math.PI) / 11;
-      box(
-        x + Math.cos(a) * s * 0.48,
-        y + s * (0.93 + 0.48 * Math.sin(a)),
-        z,
-        0.18 * s,
-        0.24 * s,
-        0.68 * s,
-        i % 2 ? cap : "#b39a7d",
-        0,
-        a - Math.PI / 2,
-      );
-    }
-  };
-  const house = (x: number, z: number, w: number, d: number, h: number) => {
-    box(x, base + 0.055, z, w + 0.22, 0.11, d + 0.22, dark);
-    box(x, base + h / 2 + 0.09, z, w, h, d, "#dbbf91");
-    box(
-      x,
-      base + 0.09 + h * 0.4,
-      z + d / 2 + 0.012,
-      w * 0.17,
-      h * 0.78,
-      0.025,
-      "#4d433a",
-    );
-    add(
-      roof,
-      x,
-      base + h + 0.34,
-      z,
-      w * 0.86,
-      0.56,
-      d * 0.86,
-      "#9d543a",
-      Math.PI / 4,
-    );
-  };
-  const flagX = sea ? 0.6 : 1.48,
-    flagZ = sea ? -0.55 : -0.55,
-    flagY = base + (sea ? 2.66 : 3.15);
-  add(
-    round,
-    flagX,
-    (base + flagY) / 2,
-    flagZ,
-    0.033,
-    flagY - base,
-    0.033,
-    "#483c32",
-  );
-  const time = { value: 0 };
-  const flagGeo = new T.PlaneGeometry(1.17, 0.48, 16, 5);
-  flagGeo.translate(0.585, -0.24, 0);
-  const flagMat = new T.ShaderMaterial({
-    side: T.DoubleSide,
-    uniforms: { t: time },
-    vertexShader: `uniform float t; varying vec2 v; void main(){v=uv;vec3 p=position;p.y*=1.-.82*uv.x;p.y+=.07*uv.x*sin(uv.x*5.-t*2.);p.z+=.17*uv.x*sin(uv.x*9.-t*2.8+uv.y*.8);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `varying vec2 v;void main(){gl_FragColor=vec4(mix(vec3(.75,.12,.016),vec3(1.,.39,.025),v.y*.65+.25),1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }`,
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const done = (val: HTMLImageElement | null) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(val);
+    };
+    const onAbort = () => {
+      img.src = "";
+      done(null);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = url;
   });
-  const flag = new T.Mesh(flagGeo, flagMat);
-  flag.position.set(flagX, flagY, flagZ);
-  scene.add(flag);
-  if (sea) {
-    const pts = Array.from({ length: 32 }, (_, i) =>
-      rim((i * TAU) / 32, 0.88, base),
-    );
-    // Leave the sea-gate bay open, rather than putting a door on a solid wall.
-    for (let i = 0; i < 32; i++) {
-      if (i !== 9 && i !== 10) wall(pts[i], pts[(i + 1) % 32], 0.85);
-      if (i % 4 === 0 || i === 9 || i === 11)
-        tower(pts[i][0], pts[i][2], 0.48, 0.99);
-    }
-    gate((pts[9][0] + pts[11][0]) / 2, (pts[9][2] + pts[11][2]) / 2, 0.86);
-    house(-1.3, -1.25, 1.18, 1.32, 0.65);
-    house(1.55, -1.35, 0.88, 1.1, 0.56);
-    house(0.55, 1.15, 0.86, 0.65, 0.41);
-    // Palm crowns use paired, drooping leaflets on each radial frond.
-    for (const [x, z, h] of [
-      [-3, 0.1, 1.52],
-      [-2.62, 0.36, 1.24],
-      [2.75, -0.1, 1.53],
-      [1.2, -2, 1.22],
-      [0.1, -1.6, 1.45],
-    ]) {
-      add(taper, x, base + h / 2, z, 0.072, h, 0.072, "#856b49", 0, 0.075);
-      for (let i = 0; i < 8; i++) {
-        const a = (i * TAU) / 8 + random() * 0.32;
-        for (let j = 0; j < 3; j++) {
-          const r = (j + 1) * 0.18;
-          add(
-            leaf,
-            x + Math.cos(a) * r - 0.06,
-            base + h + 0.13 * Math.sin(j * 1.45) - j * 0.047,
-            z + Math.sin(a) * r,
-            0.29 - j * 0.045,
-            0.068,
-            0.135 - j * 0.019,
-            j % 2 ? "#687948" : "#536d46",
-            -a,
-          );
-        }
-      }
-    }
-    const water = new T.ShaderMaterial({
-      uniforms: { t: time },
-      side: T.DoubleSide,
-      vertexShader: `uniform float t;varying vec2 p; void main(){p=position.xy;vec3 q=position;q.z+=.026*sin(3.*p.x+1.2*p.y+t)+.019*cos(p.y*5.-t*.9);gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
-      fragmentShader: `uniform float t;varying vec2 p;void main(){vec2 uv=vec2(p.x/5.35,-p.y/3.85);float a=atan(uv.y,uv.x);float rim=1.+.085*sin(3.*a+.5)+.058*cos(5.*a-.8)+.032*cos(8.*a);float d=length(uv)-rim;float w=sin(p.y*9.+1.7*sin(p.x*2.+t*.5)+t*1.2);float f=pow(.5+.5*cos(d*100.-t*2.+sin(a*23.)),6.)*(1.-smoothstep(.09,.48,d));vec3 col=mix(vec3(.016,.14,.17),vec3(.09,.39,.39),1.-smoothstep(.03,.8,d));col+=.028*w+vec3(.46,.55,.48)*f+vec3(.19,.16,.085)*pow(max(w,0.),18.)*(.5+.5*sin(p.x*1.7+p.y));gl_FragColor=vec4(col,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-    });
-    const waterGeo = new T.RingGeometry(0.001, 8.65, 112, 32);
-    const waterMesh = new T.Mesh(waterGeo, water);
-    waterMesh.rotation.x = -Math.PI / 2;
-    waterMesh.position.y = 0.015;
-    scene.add(waterMesh);
-    add(round, 0, -0.25, 0, 8.65, 0.49, 8.65, "#355352");
-  } else {
-    const pts = Array.from({ length: 24 }, (_, i) =>
-      rim((i * TAU) / 24, 0.91, base),
-    );
-    for (let i = 0; i < 24; i++) {
-      if (i !== 5 && i !== 6) wall(pts[i], pts[(i + 1) % 24], 0.48);
-      if (i % 6 === 2) tower(pts[i][0], pts[i][2], 0.37, 0.63);
-    }
-    gate(0, 3.49, 1.02);
-    tower(-1.06, 3.39, 0.6, 1.11);
-    tower(1.06, 3.35, 0.6, 1.12);
-    for (let i = 0; i < 15; i++)
-      box(
-        -0.045 * i,
-        base - 0.095 * i - 0.05,
-        3.62 + i * 0.135,
-        1.06,
-        0.16,
-        0.28,
-        i % 2 ? stone : "#a48f76",
-        -0.12,
-      );
-    box(0.4, base + 0.075, -0.75, 3.95, 0.15, 2.55, "#baaa86");
-    for (let i = 0; i < 4; i++)
-      box(
-        -1.27,
-        base + 0.135 + i * 0.095,
-        -0.75,
-        1.1 - i * 0.15,
-        0.1,
-        2.02 - i * 0.15,
-        stone,
-      );
-    gate(1.48, -0.55, 1.15);
-    for (const s of [-1, 1])
-      box(1.48 + s * 0.82, base + 0.91, -0.55, 0.4, 1.82, 0.96, stone);
-    box(1.48, base + 1.86, -0.55, 2.21, 0.2, 1.04, cap);
-    for (let i = -2; i <= 2; i++)
-      box(1.48 + i * 0.41, base + 2.13, -0.55, 0.15, 0.4, 0.59, stone);
-    box(1.48, base + 2.4, -0.55, 2.19, 0.15, 0.92, cap);
-    for (let i = 0; i < 5; i++) {
-      box(-3.42 + i * 0.51, base + 0.17, 1.05, 0.41, 0.34, 1.09, stone);
-      box(-3.52 + i * 0.54, base + 0.19, -1.05, 0.42, 0.38, 0.83, "#a58a71");
-    }
-    house(-0.12, -2.04, 1.2, 0.73, 0.49);
-    for (let i = 0; i < 24; i++) {
-      const a = (TAU * i) / 24,
-        r = 0.79 + random() * 0.12;
-      const [x, , z] = rim(a, r, base);
-      if (z > 2.3 || (x > 0 && Math.abs(z) < 1.25)) continue;
-      const h = 0.26 + random() * 0.23;
-      add(round, x, base + 0.15, z, 0.052, 0.3, 0.052, "#685336");
-      add(
-        leaf,
-        x,
-        base + 0.22 + h * 0.49,
-        z,
-        h * 0.81,
-        h,
-        h * 0.86,
-        i % 3 ? "#647047" : "#758154",
-        a,
+}
+
+async function fetchStitchedTiles(
+  bbox: BBox,
+  zoom: number,
+  urlFor: (z: number, x: number, y: number) => string,
+  signal: AbortSignal,
+): Promise<{
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  x0: number;
+  y0: number;
+  cols: number;
+  rows: number;
+  zoom: number;
+  okCount: number;
+} | null> {
+  const n = Math.pow(2, zoom);
+  const x0 = Math.floor(lonToMX(bbox.west) * n);
+  const x1 = Math.floor(lonToMX(bbox.east) * n);
+  const y0 = Math.floor(latToMY(bbox.north) * n);
+  const y1 = Math.floor(latToMY(bbox.south) * n);
+  const cols = x1 - x0 + 1;
+  const rows = y1 - y0 + 1;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = cols * TILE_SIZE;
+  canvas.height = rows * TILE_SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+
+  const jobs: Promise<void>[] = [];
+  let okCount = 0;
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      const col = tx - x0;
+      const row = ty - y0;
+      jobs.push(
+        loadTileImage(urlFor(zoom, tx, ty), signal).then((img) => {
+          if (!img || signal.aborted) return;
+          ctx.drawImage(img, col * TILE_SIZE, row * TILE_SIZE);
+          okCount++;
+        }),
       );
     }
   }
-  batches.forEach((items, g) => {
-    const mesh = new T.InstancedMesh(g, tile, items.length);
-    items.forEach((it, i) => {
-      mesh.setMatrixAt(i, it.matrix);
-      mesh.setColorAt(i, it.color);
+  await Promise.all(jobs);
+  if (signal.aborted || okCount === 0) return null;
+  return { canvas, ctx, x0, y0, cols, rows, zoom, okCount };
+}
+
+function buildReliefTexture(
+  grid: Float32Array,
+  segs: number,
+  minEle: number,
+  maxEle: number,
+  sea: boolean,
+): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  const range = Math.max(12, maxEle - minEle);
+
+  const sample = (u: number, v: number) => {
+    const gx = Math.min(segs, Math.max(0, u * segs));
+    const gz = Math.min(segs, Math.max(0, v * segs));
+    const ix = Math.floor(gx);
+    const iz = Math.floor(gz);
+    const ix1 = Math.min(segs, ix + 1);
+    const iz1 = Math.min(segs, iz + 1);
+    const fx = gx - ix;
+    const fz = gz - iz;
+    const a = grid[iz * (segs + 1) + ix];
+    const b = grid[iz * (segs + 1) + ix1];
+    const c = grid[iz1 * (segs + 1) + ix];
+    const e = grid[iz1 * (segs + 1) + ix1];
+    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + e * fx) * fz;
+  };
+
+  // Warm Sahyadri architectural relief ramp (deep slate -> warm olive/umber -> sunlit ochre)
+  const stops = sea
+    ? [
+        [0, [26, 62, 66]],
+        [0.12, [96, 98, 80]],
+        [0.45, [154, 134, 102]],
+        [1, [202, 179, 138]],
+      ]
+    : [
+        [0, [52, 54, 48]],
+        [0.32, [92, 92, 70]],
+        [0.62, [138, 122, 92]],
+        [0.85, [179, 154, 114]],
+        [1, [212, 187, 144]],
+      ];
+
+  const interval = range > 280 ? 25 : range > 90 ? 10 : 4;
+
+  for (let py = 0; py < size; py++) {
+    const v = py / (size - 1);
+    for (let px = 0; px < size; px++) {
+      const u = px / (size - 1);
+      const ele = sample(u, v);
+      const t = Math.min(1, Math.max(0, (ele - minEle) / range));
+
+      // Interpolate hypsometric colour
+      let r = 120,
+        g = 110,
+        b = 90;
+      for (let i = 1; i < stops.length; i++) {
+        const [t1, c1] = stops[i] as [number, number[]];
+        const [t0, c0] = stops[i - 1] as [number, number[]];
+        if (t <= t1) {
+          const k = (t - t0) / Math.max(0.0001, t1 - t0);
+          r = c0[0] + (c1[0] - c0[0]) * k;
+          g = c0[1] + (c1[1] - c0[1]) * k;
+          b = c0[2] + (c1[2] - c0[2]) * k;
+          break;
+        }
+      }
+
+      // Subtle topographic contour lines
+      const mod = ((ele % interval) + interval) % interval;
+      const onMajor = Math.abs(((ele % (interval * 2)) + interval * 2) % (interval * 2)) < interval * 0.08;
+      const onMinor = mod < interval * 0.07;
+      if (!sea || ele > 0.4) {
+        if (onMajor) {
+          r *= 0.72;
+          g *= 0.7;
+          b *= 0.65;
+        } else if (onMinor) {
+          r *= 0.87;
+          g *= 0.86;
+          b *= 0.82;
+        }
+      }
+
+      const idx = (py * size + px) * 4;
+      d[idx] = r;
+      d[idx + 1] = g;
+      d[idx + 2] = b;
+      d[idx + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function buildSatelliteCropTexture(
+  tileData: NonNullable<Awaited<ReturnType<typeof fetchStitchedTiles>>>,
+  bbox: BBox,
+): THREE.CanvasTexture {
+  const n = Math.pow(2, tileData.zoom);
+  const sx = (lonToMX(bbox.west) * n - tileData.x0) * TILE_SIZE;
+  const sy = (latToMY(bbox.north) * n - tileData.y0) * TILE_SIZE;
+  const sw = (lonToMX(bbox.east) * n - tileData.x0) * TILE_SIZE - sx;
+  const sh = (latToMY(bbox.south) * n - tileData.y0) * TILE_SIZE - sy;
+
+  const outSize = 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = outSize;
+  canvas.height = outSize;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(tileData.canvas, sx, sy, sw, sh, 0, 0, outSize, outSize);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function resolvePois(fort: Fort, layout: LayoutData): ResolvedPoi[] {
+  const list: ResolvedPoi[] = [];
+  for (const ft of layout.features) {
+    if (ft.properties.kind !== "poi" || ft.geometry.type !== "Point") continue;
+    const p = ft.properties;
+    const note = landmarkNotes[p.id];
+    if (note?.hidden) continue;
+    const cat = catLabels[p.cat] ?? catLabels.site;
+    const cleanNameEn = note?.name.en ?? p.name;
+    const cleanNameMr = note?.name.mr ?? p.mr ?? p.name;
+    const descEn =
+      note?.note.en ??
+      `Mapped ${cat.en.toLowerCase()} inside the real surveyed footprint of ${fort.name.en}.`;
+    const descMr =
+      note?.note.mr ??
+      `${fort.name.mr} गडाच्या प्रत्यक्ष आराखड्यातील नोंदवलेले ${cat.mr}.`;
+
+    list.push({
+      id: p.id,
+      coords: ft.geometry.coordinates,
+      cat: p.cat,
+      ele: p.ele,
+      en: [cleanNameEn, descEn],
+      mr: [cleanNameMr, descMr],
     });
-    scene.add(mesh);
+  }
+
+  // Sort historically interesting landmarks first (gates -> bastions -> memorials/temples -> water -> structures -> viewpoints -> rest)
+  const rank: Record<string, number> = {
+    gate: 0,
+    memorial: 1,
+    structure: 2,
+    bastion: 3,
+    temple: 4,
+    water: 5,
+    viewpoint: 6,
+    cave: 7,
+    monument: 8,
+    site: 9,
+    peak: 10,
+  };
+  list.sort((a, b) => (rank[a.cat] ?? 99) - (rank[b.cat] ?? 99));
+  return list;
+}
+
+function subdivideLine(
+  coords: [number, number][],
+  maxStepM: number,
+  cosLat: number,
+): [number, number][] {
+  if (coords.length < 2) return coords;
+  const out: [number, number][] = [coords[0]];
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1];
+    const b = coords[i];
+    const dist = Math.hypot((b[0] - a[0]) * 111320 * cosLat, (b[1] - a[1]) * 110540);
+    const steps = Math.max(1, Math.min(24, Math.ceil(dist / maxStepM)));
+    for (let s = 1; s <= steps; s++) {
+      const k = s / steps;
+      out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+    }
+  }
+  return out;
+}
+
+function buildWallMeshes(
+  lines: [number, number][][],
+  toXZ: (c: [number, number]) => [number, number],
+  sampleY: (x: number, z: number) => number,
+  halfW: number,
+  height: number,
+  sink: number,
+  cosLat: number,
+) {
+  const sideVerts: number[] = [];
+  const capVerts: number[] = [];
+
+  for (const raw of lines) {
+    const pts = subdivideLine(raw, 22, cosLat).map(toXZ);
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, z0] = pts[i - 1];
+      const [x1, z1] = pts[i];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.005) continue;
+      const nx = (-dz / len) * halfW;
+      const nz = (dx / len) * halfW;
+
+      const y0 = sampleY(x0, z0);
+      const y1 = sampleY(x1, z1);
+      const b0 = y0 - sink;
+      const b1 = y1 - sink;
+      const t0 = y0 + height;
+      const t1 = y1 + height;
+
+      const aL = [x0 + nx, b0, z0 + nz];
+      const aR = [x0 - nx, b0, z0 - nz];
+      const bL = [x1 + nx, b1, z1 + nz];
+      const bR = [x1 - nx, b1, z1 - nz];
+      const taL = [x0 + nx, t0, z0 + nz];
+      const taR = [x0 - nx, t0, z0 - nz];
+      const tbL = [x1 + nx, t1, z1 + nz];
+      const tbR = [x1 - nx, t1, z1 - nz];
+
+      // Left face
+      sideVerts.push(...aL, ...bL, ...tbL, ...aL, ...tbL, ...taL);
+      // Right face
+      sideVerts.push(...bR, ...aR, ...taR, ...bR, ...taR, ...tbR);
+      // Top cap
+      capVerts.push(...taL, ...tbL, ...tbR, ...taL, ...tbR, ...taR);
+    }
+  }
+
+  const sideGeo = new THREE.BufferGeometry();
+  sideGeo.setAttribute("position", new THREE.Float32BufferAttribute(sideVerts, 3));
+  sideGeo.computeVertexNormals();
+
+  const capGeo = new THREE.BufferGeometry();
+  capGeo.setAttribute("position", new THREE.Float32BufferAttribute(capVerts, 3));
+  capGeo.computeVertexNormals();
+
+  return { sideGeo, capGeo };
+}
+
+function buildRibbonMesh(
+  lines: [number, number][][],
+  toXZ: (c: [number, number]) => [number, number],
+  sampleY: (x: number, z: number) => number,
+  halfW: number,
+  lift: number,
+  cosLat: number,
+) {
+  const verts: number[] = [];
+  for (const raw of lines) {
+    const pts = subdivideLine(raw, 28, cosLat).map(toXZ);
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, z0] = pts[i - 1];
+      const [x1, z1] = pts[i];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.005) continue;
+      const nx = (-dz / len) * halfW;
+      const nz = (dx / len) * halfW;
+      const y0 = sampleY(x0, z0) + lift;
+      const y1 = sampleY(x1, z1) + lift;
+      verts.push(
+        x0 + nx, y0, z0 + nz,
+        x1 + nx, y1, z1 + nz,
+        x1 - nx, y1, z1 - nz,
+        x0 + nx, y0, z0 + nz,
+        x1 - nx, y1, z1 - nz,
+        x0 - nx, y0, z0 - nz,
+      );
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildPolygonMeshes(
+  rings: [number, number][][],
+  toXZ: (c: [number, number]) => [number, number],
+  sampleY: (x: number, z: number) => number,
+  height: number,
+  sink: number,
+) {
+  const topVerts: number[] = [];
+  const sideVerts: number[] = [];
+
+  for (const ring of rings) {
+    if (ring.length < 4) continue;
+    const pts = ring.slice(0, -1).map(toXZ);
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const [x, z] of pts) {
+      const y = sampleY(x, z);
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const topY = height > 0 ? maxY + height : (minY + maxY) * 0.5 + 0.035;
+    const botY = minY - sink;
+
+    const contour = pts.map(([x, z]) => new THREE.Vector2(x, z));
+    let tris: number[][] = [];
+    try {
+      tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    } catch {
+      continue;
+    }
+
+    for (const [ia, ib, ic] of tris) {
+      const a = pts[ia];
+      const b = pts[ib];
+      const c = pts[ic];
+      topVerts.push(a[0], topY, a[1], b[0], topY, b[1], c[0], topY, c[1]);
+    }
+
+    if (height > 0) {
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        sideVerts.push(
+          a[0], botY, a[1],
+          b[0], botY, b[1],
+          b[0], topY, b[1],
+          a[0], botY, a[1],
+          b[0], topY, b[1],
+          a[0], topY, a[1],
+        );
+      }
+    }
+  }
+
+  const topGeo = new THREE.BufferGeometry();
+  topGeo.setAttribute("position", new THREE.Float32BufferAttribute(topVerts, 3));
+  topGeo.computeVertexNormals();
+
+  const sideGeo = new THREE.BufferGeometry();
+  sideGeo.setAttribute("position", new THREE.Float32BufferAttribute(sideVerts, 3));
+  sideGeo.computeVertexNormals();
+
+  return { topGeo, sideGeo };
+}
+
+function buildFlag(scene: THREE.Scene, x: number, y: number, z: number) {
+  const poleH = 1.05;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.032, poleH, 8),
+    new THREE.MeshStandardMaterial({ color: "#5a4630", roughness: 0.7 }),
+  );
+  pole.position.set(x, y + poleH / 2, z);
+  scene.add(pole);
+
+  const time = { value: 0 };
+  const flagGeo = new THREE.PlaneGeometry(0.76, 0.32, 14, 4);
+  flagGeo.translate(0.38, -0.16, 0);
+  const flagMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { t: time },
+    vertexShader: `uniform float t; varying vec2 v; void main(){v=uv;vec3 p=position;p.y*=1.-.82*uv.x;p.y+=.045*uv.x*sin(uv.x*5.-t*2.2);p.z+=.11*uv.x*sin(uv.x*9.-t*3.0+uv.y*.8);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader: `varying vec2 v;void main(){gl_FragColor=vec4(mix(vec3(.78,.16,.02),vec3(1.,.44,.04),v.y*.65+.25),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
   });
+  const flag = new THREE.Mesh(flagGeo, flagMat);
+  flag.position.set(x, y + poleH, z);
+  scene.add(flag);
   return time;
 }
 
-function Plate({ sea }: { sea: boolean }) {
-  return (
-    <svg className={css.plate} viewBox="0 0 640 280" aria-hidden="true">
-      <circle cx="435" cy="78" r="37" fill="#dfb57b" />
-      <path
-        fill="#b6ac91"
-        d="M0 175l86-48 62 16 68-43 82 40 86-53 69 35 51-28 136 64v122H0z"
-      />
-      <path
-        fill={sea ? "#708f88" : "#898b71"}
-        d="M0 186l111-27 90 18 89-26 86 12 105-27 159 24v120H0z"
-      />
-      <path
-        fill={sea ? "#4f7776" : "#655e51"}
-        d={
-          sea
-            ? "M65 199l85-29 126-14 142 4 146 31-109 39-186 9z"
-            : "M72 190l67-22 100-46 137-14 134 37 54 46-99 52-183 14-119-26z"
-        }
-      />
-      <path fill="#ad9973" d="M118 166l108-39 144-14 130 37-91 41-156 12z" />
-      <path
-        fill="#746957"
-        d="M118 156l135 35 147-13 100-39v17l-100 40-147 13-135-36z"
-      />
-      {[145, 213, 301, 397, 462].map((x, i) => (
-        <g
-          key={x}
-          transform={`translate(${x} ${[165, 182, 188, 180, 156][i]})`}
-        >
-          <path fill="#655c50" d="M-12-5q11-5 24 0v14q-11 7-24 0z" />
-          <ellipse cy="-5" rx="12" ry="4" fill="#b29d79" />
-        </g>
-      ))}
-      <path fill="#d1b992" d="M269 153v-34l21-6 37 8v34l-22 7z" />
-      <path fill="#7c705d" d="M305 128l22-7v34l-22 7z" />
-      <path fill="#65574b" d="M277 154v-14q7-14 14 1v16z" />
-      <path fill="#865b41" d="M262 120l25-20 46 20-25 10z" />
-      <path stroke="#544939" strokeWidth="2" d="M287 105V65" />
-      <path fill="#ce682a" d="M288 65l29 6-29 8z" />
-    </svg>
-  );
-}
-
 export default function Diorama(props: Props) {
-  return <DioramaStudy key={props.slug} {...props} />;
+  return <DioramaStudy key={props.fort.slug} {...props} />;
 }
 
-function DioramaStudy({ slug, lang, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null),
-    host = useRef<HTMLDivElement>(null),
-    pins = useRef<(HTMLButtonElement | null)[]>([]);
-  const command = useRef<((n: number) => void) | null>(null),
-    audio = useRef<AudioContext | null>(null);
-  const [selected, setSelected] = useState(0),
-    [ready, setReady] = useState(false),
-    [sound, setSound] = useState(false),
-    [audioError, setAudioError] = useState(false);
-  const title = useId(),
-    t = ui[lang],
-    sites = features[slug];
+function DioramaStudy({ fort, lang, initialPoiId, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const pins = useRef<(HTMLButtonElement | null)[]>([]);
+  const command = useRef<((action: { type: "reset" } | { type: "rot"; dir: number } | { type: "focus"; id: string }) => void) | null>(null);
+  const audio = useRef<AudioContext | null>(null);
+  const terrainMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const texturesRef = useRef<{ satellite: THREE.CanvasTexture | null; relief: THREE.CanvasTexture | null }>({
+    satellite: null,
+    relief: null,
+  });
+
+  const [layout, setLayout] = useState<LayoutData | null>(null);
+  const [selectedId, setSelectedId] = useState<string>(initialPoiId ?? "__overview");
+  const [styleMode, setStyleMode] = useState<StyleMode>("satellite");
+  const [hasSatellite, setHasSatellite] = useState(false);
+  const [hasDem, setHasDem] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [sound, setSound] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+
+  const title = useId();
+  const t = ui[lang];
+  const sea = fort.type === "sea";
+
+  const pois = useMemo(() => (layout ? resolvePois(fort, layout) : []), [fort, layout]);
+
+  const activePoiIndex = pois.findIndex((p) => p.id === selectedId);
+  const activePoi = activePoiIndex >= 0 ? pois[activePoiIndex] : null;
+
+  // Show Overview when no POI selected or fort has none
+  const selectPoi = (id: string) => {
+    setSelectedId(id);
+    if (id !== "__overview") command.current?.({ type: "focus", id });
+    else command.current?.({ type: "reset" });
+  };
+
   useEffect(() => {
-    const modal = dialog.current!,
-      focus = document.activeElement,
-      overflow = document.body.style.overflow;
+    const modal = dialog.current!;
+    const prevFocus = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
     modal.showModal();
     document.body.style.overflow = "hidden";
     return () => {
       modal.close();
-      document.body.style.overflow = overflow;
-      if (focus instanceof HTMLElement && focus.isConnected)
-        focus.focus({ preventScroll: true });
+      document.body.style.overflow = prevOverflow;
+      if (prevFocus instanceof HTMLElement && prevFocus.isConnected) {
+        prevFocus.focus({ preventScroll: true });
+      }
     };
   }, []);
+
   useEffect(
     () => () => {
       const ctx = audio.current;
@@ -610,91 +746,579 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
     },
     [],
   );
+
+  // Swap terrain surface texture instantly when toggling Satellite / Relief model
   useEffect(() => {
+    const mat = terrainMatRef.current;
+    if (!mat) return;
+    const target =
+      styleMode === "satellite" && texturesRef.current.satellite
+        ? texturesRef.current.satellite
+        : texturesRef.current.relief;
+    if (target) {
+      mat.map = target;
+      mat.needsUpdate = true;
+    }
+  }, [styleMode, hasSatellite]);
+
+  useEffect(() => {
+    const abort = new AbortController();
     const node = host.current!;
-    const scene = new T.Scene(),
-      sea = slug === "sindhudurg";
-    let renderer: T.WebGLRenderer | undefined,
-      controls: OrbitControls | undefined,
-      observer: ResizeObserver | undefined,
-      frame = 0,
-      live = true;
-    const lost = (event: Event) => {
-      event.preventDefault();
+    let renderer: THREE.WebGLRenderer | undefined;
+    let controls: OrbitControls | undefined;
+    let observer: ResizeObserver | undefined;
+    let frame = 0;
+    let live = true;
+    const scene = new THREE.Scene();
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
       live = false;
       cancelAnimationFrame(frame);
       setReady(false);
     };
-    try {
-      renderer = new T.WebGLRenderer({
+
+    async function init() {
+      setLoading(true);
+      setReady(false);
+
+      // 1. Fetch real surveyed OSM fort layout
+      let data: LayoutData;
+      try {
+        const res = await fetch(`/layouts/${fort.slug}.json`, { signal: abort.signal });
+        if (!res.ok) throw new Error("Layout missing");
+        data = (await res.json()) as LayoutData;
+      } catch {
+        data = {
+          slug: fort.slug,
+          center: fort.coords,
+          stats: { wall: 0, hectares: 0 },
+          type: "FeatureCollection",
+          features: [],
+        };
+      }
+      if (abort.signal.aborted) return;
+      setLayout(data);
+
+      const bbox = computeBBox(fort, data);
+      const maxSpanM = Math.max(bbox.spanXM, bbox.spanYM);
+      const cosLat = Math.cos((fort.coords[1] * Math.PI) / 180);
+      const resolvedPois = resolvePois(fort, data);
+
+      const worldW = bbox.spanXM / bbox.metersPerUnit;
+      const worldD = bbox.spanYM / bbox.metersPerUnit;
+
+      const mX0 = lonToMX(bbox.west);
+      const mX1 = lonToMX(bbox.east);
+      const mY0 = latToMY(bbox.north);
+      const mY1 = latToMY(bbox.south);
+
+      const toXZ = ([lon, lat]: [number, number]): [number, number] => {
+        const u = (lonToMX(lon) - mX0) / (mX1 - mX0);
+        const v = (latToMY(lat) - mY0) / (mY1 - mY0);
+        return [(u - 0.5) * worldW, (v - 0.5) * worldD];
+      };
+
+      const isMobile = window.innerWidth < 700;
+      const segs = isMobile ? 64 : 96;
+
+      // 2. Fetch real AWS Terrarium DEM + Esri World Imagery tiles in parallel
+      const demZoom = chooseZoom(maxSpanM, fort.coords[1], 3, sea ? 14 : 14);
+      const satZoom = chooseZoom(maxSpanM, fort.coords[1], 4, sea ? 17 : 16);
+
+      const [demTiles, satTiles] = await Promise.all([
+        fetchStitchedTiles(
+          bbox,
+          demZoom,
+          (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`,
+          abort.signal,
+        ),
+        fetchStitchedTiles(
+          bbox,
+          satZoom,
+          (z, x, y) =>
+            `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+          abort.signal,
+        ),
+      ]);
+      if (abort.signal.aborted) return;
+
+      // 3. Build elevation grid (metres)
+      const grid = new Float32Array((segs + 1) * (segs + 1));
+      let minEle = Infinity;
+      let maxEle = -Infinity;
+
+      if (demTiles) {
+        const n = Math.pow(2, demTiles.zoom);
+        const pixels = demTiles.ctx.getImageData(0, 0, demTiles.canvas.width, demTiles.canvas.height).data;
+        const tw = demTiles.canvas.width;
+        const th = demTiles.canvas.height;
+
+        const readEle = (px: number, py: number) => {
+          const cx = Math.min(tw - 1, Math.max(0, px));
+          const cy = Math.min(th - 1, Math.max(0, py));
+          const i = (cy * tw + cx) * 4;
+          return pixels[i] * 256 + pixels[i + 1] + pixels[i + 2] / 256 - 32768;
+        };
+
+        for (let gz = 0; gz <= segs; gz++) {
+          const v = gz / segs;
+          const my = mY0 + (mY1 - mY0) * v;
+          const fy = (my * n - demTiles.y0) * TILE_SIZE;
+          const y0 = Math.floor(fy);
+          const wy = fy - y0;
+
+          for (let gx = 0; gx <= segs; gx++) {
+            const u = gx / segs;
+            const mx = mX0 + (mX1 - mX0) * u;
+            const fx = (mx * n - demTiles.x0) * TILE_SIZE;
+            const x0 = Math.floor(fx);
+            const wx = fx - x0;
+
+            const e00 = readEle(x0, y0);
+            const e10 = readEle(x0 + 1, y0);
+            const e01 = readEle(x0, y0 + 1);
+            const e11 = readEle(x0 + 1, y0 + 1);
+            let ele = (e00 * (1 - wx) + e10 * wx) * (1 - wy) + (e01 * (1 - wx) + e11 * wx) * wy;
+            if (sea) ele = Math.max(-3.5, ele);
+            grid[gz * (segs + 1) + gx] = ele;
+            if (ele < minEle) minEle = ele;
+            if (ele > maxEle) maxEle = ele;
+          }
+        }
+        setHasDem(true);
+      } else {
+        minEle = 0;
+        maxEle = sea ? 4 : 10;
+        setHasDem(false);
+      }
+
+      const exag = sea ? 1.55 : fort.type === "hill" ? 1.25 : 1.0;
+      const baseEle = sea ? 0 : minEle;
+      const eleToY = (ele: number) => ((ele - baseEle) / bbox.metersPerUnit) * exag;
+
+      const sampleY = (x: number, z: number) => {
+        const u = Math.min(1, Math.max(0, x / worldW + 0.5));
+        const v = Math.min(1, Math.max(0, z / worldD + 0.5));
+        const gx = u * segs;
+        const gz = v * segs;
+        const ix = Math.min(segs - 1, Math.floor(gx));
+        const iz = Math.min(segs - 1, Math.floor(gz));
+        const fx = gx - ix;
+        const fz = gz - iz;
+        const a = grid[iz * (segs + 1) + ix];
+        const b = grid[iz * (segs + 1) + ix + 1];
+        const c = grid[(iz + 1) * (segs + 1) + ix];
+        const e = grid[(iz + 1) * (segs + 1) + ix + 1];
+        const ele = (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + e * fx) * fz;
+        return eleToY(ele);
+      };
+
+      // 4. Set up Three.js WebGL renderer & lighting
+      renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: true,
         powerPreference: "low-power",
       });
       const gl = renderer;
-      gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+      gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       gl.setClearColor(0, 0);
+      gl.toneMapping = THREE.ACESFilmicToneMapping;
+      gl.toneMappingExposure = 1.06;
+      node.innerHTML = "";
       node.appendChild(gl.domElement);
       gl.domElement.setAttribute("aria-hidden", "true");
-      gl.domElement.addEventListener("webglcontextlost", lost);
-      const camera = new T.PerspectiveCamera(34, 1, 0.1, 120);
+      gl.domElement.addEventListener("webglcontextlost", onContextLost);
+
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 180);
       const orbit = new OrbitControls(camera, gl.domElement);
       controls = orbit;
-      orbit.enablePan = false;
+      orbit.enablePan = true;
       orbit.enableDamping = true;
-      orbit.dampingFactor = 0.11;
-      orbit.minDistance = 8;
-      orbit.maxDistance = 50;
-      orbit.maxPolarAngle = Math.PI * 0.46;
-      orbit.minPolarAngle = 0.15;
-      const target = new T.Vector3(0, sea ? 0.25 : 0.4, 0);
-      const home = () => {
-        const dist = (sea ? 24 : 19) * Math.max(1, 0.98 / camera.aspect);
-        orbit.target.copy(target);
-        camera.position
-          .copy(target)
-          .add(new T.Vector3(0.55, 0.65, 1).normalize().multiplyScalar(dist));
-        orbit.update();
-      };
-      command.current = (n) => {
-        if (!n) {
-          home();
-          return;
-        }
-        camera.position
-          .sub(orbit.target)
-          .applyAxisAngle(new T.Vector3(0, 1, 0), n * 0.34)
-          .add(orbit.target);
-        orbit.update();
-      };
-      scene.add(new T.HemisphereLight(0xffeed2, 0x767264, 2.15));
-      const sun = new T.DirectionalLight(0xffdb9e, 3.05);
-      sun.position.set(-6, 11, 6);
+      orbit.dampingFactor = 0.09;
+      orbit.minDistance = 4.5;
+      orbit.maxDistance = 44;
+      orbit.maxPolarAngle = Math.PI * 0.47;
+      orbit.minPolarAngle = 0.12;
+
+      scene.add(new THREE.HemisphereLight(0xffe9c6, 0x3b352c, 1.35));
+      const sun = new THREE.DirectionalLight(0xffdca0, 2.35);
+      sun.position.set(-12, 18, 11);
       scene.add(sun);
-      const time = construct(scene, sea);
+      const rim = new THREE.DirectionalLight(0x7d9ab0, 0.65);
+      rim.position.set(14, 7, -12);
+      scene.add(rim);
+
+      // 5. Terrain surface mesh
+      const terrainGeo = new THREE.PlaneGeometry(worldW, worldD, segs, segs);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
+      for (let gz = 0; gz <= segs; gz++) {
+        for (let gx = 0; gx <= segs; gx++) {
+          const i = gz * (segs + 1) + gx;
+          posAttr.setY(i, eleToY(grid[i]));
+        }
+      }
+      terrainGeo.computeVertexNormals();
+
+      const reliefTex = buildReliefTexture(grid, segs, minEle, maxEle, sea);
+      const satTex = satTiles ? buildSatelliteCropTexture(satTiles, bbox) : null;
+      texturesRef.current = { satellite: satTex, relief: reliefTex };
+      setHasSatellite(!!satTex);
+      if (!satTex) setStyleMode("relief");
+
+      const terrainMat = new THREE.MeshStandardMaterial({
+        map: satTex ?? reliefTex,
+        roughness: 0.94,
+        metalness: 0.02,
+      });
+      terrainMatRef.current = terrainMat;
+      scene.add(new THREE.Mesh(terrainGeo, terrainMat));
+
+      // 6. Solid royal basalt cutaway skirt + pedestal bottom
+      const baseY = sea ? -0.95 : -0.85;
+      const skirtVerts: number[] = [];
+      const pushEdge = (x0: number, z0: number, x1: number, z1: number) => {
+        const y0 = sampleY(x0, z0);
+        const y1 = sampleY(x1, z1);
+        skirtVerts.push(
+          x0, baseY, z0,
+          x1, baseY, z1,
+          x1, y1, z1,
+          x0, baseY, z0,
+          x1, y1, z1,
+          x0, y0, z0,
+        );
+      };
+      const hw = worldW / 2;
+      const hd = worldD / 2;
+      for (let i = 0; i < segs; i++) {
+        const t0 = -0.5 + i / segs;
+        const t1 = -0.5 + (i + 1) / segs;
+        // Front (south)
+        pushEdge(t0 * worldW, hd, t1 * worldW, hd);
+        // Back (north)
+        pushEdge(t1 * worldW, -hd, t0 * worldW, -hd);
+        // Right (east)
+        pushEdge(hw, t1 * worldD, hw, t0 * worldD);
+        // Left (west)
+        pushEdge(-hw, t0 * worldD, -hw, t1 * worldD);
+      }
+      const skirtGeo = new THREE.BufferGeometry();
+      skirtGeo.setAttribute("position", new THREE.Float32BufferAttribute(skirtVerts, 3));
+      skirtGeo.computeVertexNormals();
+      scene.add(
+        new THREE.Mesh(
+          skirtGeo,
+          new THREE.MeshStandardMaterial({ color: "#1d1813", roughness: 0.95, side: THREE.DoubleSide }),
+        ),
+      );
+      const bottom = new THREE.Mesh(
+        new THREE.PlaneGeometry(worldW, worldD),
+        new THREE.MeshStandardMaterial({ color: "#120f0b", roughness: 1, side: THREE.DoubleSide }),
+      );
+      bottom.rotation.x = Math.PI / 2;
+      bottom.position.y = baseY;
+      scene.add(bottom);
+
+      // Subtle brass base rim framing the museum diorama block
+      const rimPts = [
+        new THREE.Vector3(-hw, baseY, -hd),
+        new THREE.Vector3(hw, baseY, -hd),
+        new THREE.Vector3(hw, baseY, hd),
+        new THREE.Vector3(-hw, baseY, hd),
+        new THREE.Vector3(-hw, baseY, -hd),
+      ];
+      scene.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(rimPts),
+          new THREE.LineBasicMaterial({ color: "#d4a952", transparent: true, opacity: 0.45 }),
+        ),
+      );
+
+      // 7. Animated Arabian Sea plane for sea forts
+      let timeUniform: { value: number } | null = null;
+      if (sea) {
+        timeUniform = { value: 0 };
+        const seaGeo = new THREE.PlaneGeometry(worldW, worldD, 48, 48);
+        seaGeo.rotateX(-Math.PI / 2);
+        const seaMat = new THREE.ShaderMaterial({
+          transparent: true,
+          uniforms: { t: timeUniform },
+          vertexShader: `uniform float t; varying vec2 vUv; void main(){vUv=uv;vec3 p=position;p.y+=.022*sin(p.x*3.2+t*1.1)+.016*cos(p.z*4.1-t*.85);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+          fragmentShader: `uniform float t; varying vec2 vUv; void main(){
+            float wave = .5 + .5 * sin(vUv.y * 36. + t * 1.4 + sin(vUv.x * 18. - t * .5));
+            vec3 deep = vec3(.03, .22, .26);
+            vec3 shallow = vec3(.08, .38, .40);
+            vec3 col = mix(deep, shallow, wave * .45 + .25);
+            gl_FragColor = vec4(col, .82);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+        });
+        const seaMesh = new THREE.Mesh(seaGeo, seaMat);
+        seaMesh.position.y = 0.025;
+        scene.add(seaMesh);
+      }
+
+      // 8. Real OpenStreetMap extruded fort features
+      const wallLines: [number, number][][] = [];
+      const trailLines: [number, number][][] = [];
+      const stepLines: [number, number][][] = [];
+      const waterRings: [number, number][][] = [];
+      const buildingRings: [number, number][][] = [];
+
+      for (const ft of data.features) {
+        if (ft.geometry.type === "LineString") {
+          if (ft.properties.kind === "wall") wallLines.push(ft.geometry.coordinates);
+          else if (ft.properties.kind === "steps") stepLines.push(ft.geometry.coordinates);
+          else trailLines.push(ft.geometry.coordinates);
+        } else if (ft.geometry.type === "Polygon") {
+          if (ft.properties.kind === "water") waterRings.push(ft.geometry.coordinates[0]);
+          else buildingRings.push(ft.geometry.coordinates[0]);
+        }
+      }
+
+      // Clamp extruded heights cleanly to real-world proportions
+      const wallH = Math.max(0.11, Math.min(0.28, 12 / bbox.metersPerUnit));
+      const wallHalfW = Math.max(0.032, Math.min(0.068, 4 / bbox.metersPerUnit));
+      if (wallLines.length) {
+        const { sideGeo, capGeo } = buildWallMeshes(
+          wallLines,
+          toXZ,
+          sampleY,
+          wallHalfW,
+          wallH,
+          0.12,
+          cosLat,
+        );
+        scene.add(
+          new THREE.Mesh(
+            sideGeo,
+            new THREE.MeshStandardMaterial({
+              color: sea ? "#b39672" : "#9c876e",
+              roughness: 0.9,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+        scene.add(
+          new THREE.Mesh(
+            capGeo,
+            new THREE.MeshStandardMaterial({
+              color: "#ecd6ad",
+              roughness: 0.85,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+      }
+
+      const bldgH = Math.max(0.09, Math.min(0.22, 9 / bbox.metersPerUnit));
+      if (buildingRings.length) {
+        const { topGeo, sideGeo } = buildPolygonMeshes(buildingRings, toXZ, sampleY, bldgH, 0.14);
+        scene.add(
+          new THREE.Mesh(
+            sideGeo,
+            new THREE.MeshStandardMaterial({
+              color: "#b79973",
+              roughness: 0.88,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+        scene.add(
+          new THREE.Mesh(
+            topGeo,
+            new THREE.MeshStandardMaterial({
+              color: "#d9bb8d",
+              roughness: 0.82,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+      }
+
+      if (waterRings.length) {
+        const { topGeo } = buildPolygonMeshes(waterRings, toXZ, sampleY, 0, 0);
+        scene.add(
+          new THREE.Mesh(
+            topGeo,
+            new THREE.MeshStandardMaterial({
+              color: "#227a84",
+              roughness: 0.25,
+              metalness: 0.2,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+      }
+
+      if (trailLines.length) {
+        const geo = buildRibbonMesh(trailLines, toXZ, sampleY, 0.022, 0.032, cosLat);
+        scene.add(
+          new THREE.Mesh(
+            geo,
+            new THREE.MeshBasicMaterial({
+              color: "#f2dec0",
+              transparent: true,
+              opacity: 0.55,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+      }
+
+      if (stepLines.length) {
+        const geo = buildRibbonMesh(stepLines, toXZ, sampleY, 0.032, 0.04, cosLat);
+        scene.add(
+          new THREE.Mesh(
+            geo,
+            new THREE.MeshBasicMaterial({
+              color: "#f5a647",
+              transparent: true,
+              opacity: 0.9,
+              side: THREE.DoubleSide,
+            }),
+          ),
+        );
+      }
+
+      // Compute real 3D world positions of every POI
+      const poiPositions = new Map<string, THREE.Vector3>();
+      let flagAnchor = new THREE.Vector3(0, sampleY(0, 0), 0);
+      for (const poi of resolvedPois) {
+        const [px, pz] = toXZ(poi.coords);
+        const py = sampleY(px, pz) + (poi.cat === "gate" || poi.cat === "bastion" ? wallH : 0.08);
+        poiPositions.set(poi.id, new THREE.Vector3(px, py, pz));
+      }
+      // Place Bhagwa flag at center peak (or first landmark slightly offset)
+      const [fcx, fcz] = toXZ(fort.coords);
+      flagAnchor = new THREE.Vector3(fcx, sampleY(fcx, fcz), fcz);
+      const flagTime = buildFlag(scene, flagAnchor.x, flagAnchor.y, flagAnchor.z);
+
+      // Highlight ring on active POI ground spot
+      const ringMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.28, 28),
+        new THREE.MeshBasicMaterial({
+          color: "#f26b1d",
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.92,
+        }),
+      );
+      ringMesh.rotation.x = -Math.PI / 2;
+      ringMesh.visible = false;
+      scene.add(ringMesh);
+
+      // Smooth camera tween target
+      const homeTarget = new THREE.Vector3(0, Math.max(0.2, sampleY(0, 0) * 0.45), 0);
+      let tween: { target: THREE.Vector3; camPos: THREE.Vector3; active: boolean } = {
+        target: homeTarget.clone(),
+        camPos: new THREE.Vector3(),
+        active: false,
+      };
+      const cancelTween = () => {
+        tween.active = false;
+      };
+      orbit.addEventListener("start", cancelTween);
+
+      const getHomeOffset = () => {
+        const dist = 16.5 * Math.max(1, 0.98 / camera.aspect);
+        return new THREE.Vector3(0.45, 0.68, 0.92).normalize().multiplyScalar(dist);
+      };
+
+      const goHome = (instant = false) => {
+        const pos = homeTarget.clone().add(getHomeOffset());
+        if (instant) {
+          orbit.target.copy(homeTarget);
+          camera.position.copy(pos);
+          orbit.update();
+          tween.active = false;
+        } else {
+          tween = { target: homeTarget.clone(), camPos: pos, active: true };
+        }
+        ringMesh.visible = false;
+      };
+
+      const focusPoi = (id: string) => {
+        const p = poiPositions.get(id);
+        if (!p) return;
+        ringMesh.position.set(p.x, p.y + 0.04, p.z);
+        ringMesh.visible = true;
+        const dir = camera.position.clone().sub(orbit.target);
+        if (dir.lengthSq() < 0.01) dir.set(0.45, 0.68, 0.92);
+        dir.normalize().multiplyScalar(Math.min(11.5, Math.max(6.8, dir.length() * 0.72)));
+        tween = {
+          target: p.clone(),
+          camPos: p.clone().add(dir),
+          active: true,
+        };
+      };
+
+      command.current = (action) => {
+        if (action.type === "reset") goHome(false);
+        else if (action.type === "focus") focusPoi(action.id);
+        else {
+          tween.active = false;
+          camera.position
+            .sub(orbit.target)
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), action.dir * 0.4)
+            .add(orbit.target);
+          orbit.update();
+        }
+      };
+
+      let initialized = false;
       const resize = () => {
-        const w = Math.max(1, node.clientWidth),
-          h = Math.max(1, node.clientHeight);
+        const w = Math.max(1, node.clientWidth);
+        const h = Math.max(1, node.clientHeight);
         gl.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        home();
+        if (!initialized) goHome(true);
       };
       resize();
+      goHome(true);
+      initialized = true;
+      if (initialPoiId) focusPoi(initialPoiId);
+
       observer = new ResizeObserver(resize);
       observer.observe(node);
+
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-      const spots = features[slug].map((f) => new T.Vector3(...f.at)),
-        projected = new T.Vector3();
-      let last = -Infinity,
-        first = true;
+      const projected = new THREE.Vector3();
+      const spots = resolvedPois.map((p) => poiPositions.get(p.id)!);
+
+      let last = -Infinity;
+      let first = true;
       const draw = (ms: number) => {
         if (!live) return;
-        if (!document.hidden && ms - last >= 1000 / 36) {
+        if (!document.hidden && ms - last >= 1000 / 40) {
           last = ms;
-          time.value = reduce.matches ? 0 : ms * 0.001;
+          const sec = reduce.matches ? 0 : ms * 0.001;
+          flagTime.value = sec;
+          if (timeUniform) timeUniform.value = sec;
+
+          if (tween.active) {
+            orbit.target.lerp(tween.target, 0.11);
+            camera.position.lerp(tween.camPos, 0.11);
+            if (
+              orbit.target.distanceTo(tween.target) < 0.03 &&
+              camera.position.distanceTo(tween.camPos) < 0.05
+            ) {
+              tween.active = false;
+            }
+          }
+
+          if (ringMesh.visible) {
+            const s = 1 + 0.18 * Math.sin(sec * 3.5);
+            ringMesh.scale.set(s, s, 1);
+          }
+
           orbit.update();
           gl.render(scene, camera);
+
           spots.forEach((p, i) => {
             const el = pins.current[i];
             if (!el) return;
@@ -702,50 +1326,58 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
             el.style.left = `${50 + 50 * projected.x}%`;
             el.style.top = `${50 - 50 * projected.y}%`;
             el.style.visibility =
-              projected.z < 1 &&
-              Math.abs(projected.x) < 0.96 &&
-              Math.abs(projected.y) < 0.96
+              projected.z < 1 && Math.abs(projected.x) < 0.96 && Math.abs(projected.y) < 0.96
                 ? "visible"
                 : "hidden";
           });
+
           if (first) {
             first = false;
             setReady(true);
+            setLoading(false);
           }
         }
         frame = requestAnimationFrame(draw);
       };
       frame = requestAnimationFrame(draw);
-    } catch {
-      live = false;
     }
+
+    void init();
+
     return () => {
       live = false;
+      abort.abort();
       cancelAnimationFrame(frame);
       observer?.disconnect();
       controls?.dispose();
       command.current = null;
-      const geometries = new Set<T.BufferGeometry>(),
-        materials = new Set<T.Material>();
+      terrainMatRef.current = null;
+      texturesRef.current.satellite?.dispose();
+      texturesRef.current.relief?.dispose();
+      texturesRef.current = { satellite: null, relief: null };
+
+      const geos = new Set<THREE.BufferGeometry>();
+      const mats = new Set<THREE.Material>();
       scene.traverse((obj) => {
-        if (obj instanceof T.Mesh) {
-          geometries.add(obj.geometry);
-          (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(
-            (m: T.Material) => materials.add(m),
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+          geos.add(obj.geometry);
+          (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((m) =>
+            mats.add(m),
           );
-          if (obj instanceof T.InstancedMesh) obj.dispose();
         }
       });
-      geometries.forEach((g) => g.dispose());
-      materials.forEach((m) => m.dispose());
+      geos.forEach((g) => g.dispose());
+      mats.forEach((m) => m.dispose());
       if (renderer) {
-        renderer.domElement.removeEventListener("webglcontextlost", lost);
+        renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
         renderer.dispose();
         renderer.forceContextLoss();
         renderer.domElement.remove();
       }
     };
-  }, [slug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fort.slug]);
+
   const toggleAudio = async () => {
     if (audio.current) {
       const ctx = audio.current;
@@ -758,21 +1390,21 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
     try {
       ctx = new AudioContext();
       audio.current = ctx;
-      const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate),
-        data = buf.getChannelData(0);
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+      const data = buf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      const src = ctx.createBufferSource(),
-        filter = ctx.createBiquadFilter(),
-        volume = ctx.createGain(),
-        lfo = ctx.createOscillator(),
-        depth = ctx.createGain();
+      const src = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const volume = ctx.createGain();
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
       src.buffer = buf;
       src.loop = true;
       filter.type = "lowpass";
-      filter.frequency.value = slug === "sindhudurg" ? 650 : 380;
-      volume.gain.value = 0.079;
-      depth.gain.value = 0.034;
-      lfo.frequency.value = slug === "sindhudurg" ? 0.12 : 0.077;
+      filter.frequency.value = sea ? 650 : 380;
+      volume.gain.value = 0.07;
+      depth.gain.value = 0.03;
+      lfo.frequency.value = sea ? 0.12 : 0.075;
       lfo.connect(depth).connect(volume.gain);
       src.connect(filter).connect(volume).connect(ctx.destination);
       src.start();
@@ -791,6 +1423,26 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
       if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
     }
   };
+
+  const stepLandmark = (dir: number) => {
+    if (!pois.length) return;
+    if (activePoiIndex < 0) {
+      selectPoi(dir > 0 ? pois[0].id : pois[pois.length - 1].id);
+      return;
+    }
+    const nextIdx = (activePoiIndex + dir + pois.length) % pois.length;
+    selectPoi(pois[nextIdx].id);
+  };
+
+  const wallKm =
+    layout && layout.stats.wall > 0
+      ? layout.stats.wall >= 1000
+        ? `${(layout.stats.wall / 1000).toFixed(1)} km`
+        : `${layout.stats.wall} m`
+      : null;
+
+  const activeCat = activePoi ? catLabels[activePoi.cat] ?? catLabels.site : catLabels.overview;
+
   return (
     <dialog
       ref={dialog}
@@ -810,11 +1462,28 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
     >
       <div>
         <header className={css.header}>
-          <div>
+          <div className={css.headerText}>
             <div className={css.kicker}>
-              {t.study} / {slug === "raigad" ? "01" : "02"}
+              <span>{t.study}</span>
+              <span>·</span>
+              <span>{fort.district[lang]}</span>
             </div>
-            <h2 id={title}>{t[slug]}</h2>
+            <div className={css.titleRow}>
+              <h2 id={title}>{fort.name[lang]}</h2>
+              <div className={css.stats}>
+                {fort.elevation !== null && <span>{fort.elevation} m</span>}
+                {wallKm && (
+                  <span>
+                    {wallKm} {t.ramparts}
+                  </span>
+                )}
+                {layout && layout.stats.hectares > 0 && (
+                  <span>
+                    {layout.stats.hectares} ha {t.area}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
           <button
             type="button"
@@ -826,36 +1495,86 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
             ×
           </button>
         </header>
+
         <div className={css.stage}>
-          {!ready && <Plate sea={slug === "sindhudurg"} />}
-          <div
-            className={css.canvas}
-            ref={host}
-            style={!ready ? { visibility: "hidden" } : undefined}
-          />
-          {sites.map((p, i) => (
-            <button
-              type="button"
-              hidden={!ready}
-              key={i}
-              ref={(el) => {
-                pins.current[i] = el;
-              }}
-              className={css.pin}
-              aria-label={p[lang][0]}
-              aria-pressed={i === selected}
-              onClick={() => setSelected(i)}
-            >
-              {i + 1}
-            </button>
-          ))}
+          <div className={css.canvas} ref={host} />
+
+          {loading && (
+            <div className={css.loading} role="status">
+              <div className={css.loadingBox}>
+                <div className={css.spinner} />
+                <span>{t.loading}</span>
+              </div>
+            </div>
+          )}
+
+          {ready && (
+            <>
+              <div className={css.styleToggle} role="group">
+                {hasSatellite && (
+                  <button
+                    type="button"
+                    aria-pressed={styleMode === "satellite"}
+                    onClick={() => setStyleMode("satellite")}
+                  >
+                    {t.satellite}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={styleMode === "relief" || !hasSatellite}
+                  onClick={() => setStyleMode("relief")}
+                >
+                  {t.relief}
+                </button>
+              </div>
+
+              <div className={css.legend} aria-hidden="true">
+                <span>
+                  <i style={{ background: "#ecd6ad" }} />
+                  {t.walls}
+                </span>
+                <span>
+                  <i style={{ background: "#227a84" }} />
+                  {t.water}
+                </span>
+                <span>
+                  <i style={{ background: "#d9bb8d" }} />
+                  {t.buildings}
+                </span>
+                <span>
+                  <i style={{ background: "#f5a647" }} />
+                  {t.trails}
+                </span>
+              </div>
+            </>
+          )}
+
+          {ready &&
+            pois.map((p, i) => (
+              <button
+                type="button"
+                key={p.id}
+                ref={(el) => {
+                  pins.current[i] = el;
+                }}
+                className={css.pin}
+                title={p[lang][0]}
+                aria-label={p[lang][0]}
+                aria-pressed={p.id === selectedId}
+                onClick={() => selectPoi(p.id)}
+              >
+                {i + 1}
+              </button>
+            ))}
+
           {ready && (
             <div className={css.tools}>
               <button
                 type="button"
                 aria-label={t.left}
                 title={t.left}
-                onClick={() => command.current?.(-1)}
+                onClick={() => command.current?.({ type: "rot", dir: -1 })}
               >
                 ↶
               </button>
@@ -863,7 +1582,7 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
                 type="button"
                 aria-label={t.reset}
                 title={t.reset}
-                onClick={() => command.current?.(0)}
+                onClick={() => selectPoi("__overview")}
               >
                 ⌂
               </button>
@@ -871,37 +1590,83 @@ function DioramaStudy({ slug, lang, onClose }: Props) {
                 type="button"
                 aria-label={t.right}
                 title={t.right}
-                onClick={() => command.current?.(1)}
+                onClick={() => command.current?.({ type: "rot", dir: 1 })}
               >
                 ↷
               </button>
             </div>
           )}
         </div>
+
         <div className={css.meta}>
-          <span>{ready ? t.drag : t.still}</span>
-          <button type="button" aria-pressed={sound} onClick={toggleAudio}>
-            <span aria-hidden="true">{sound ? "◉" : "○"}</span>{" "}
-            {audioError ? t.noSound : t.sound}
-          </button>
+          <span>{hasDem ? t.drag : t.fallbackNote}</span>
+          <div className={css.metaActions}>
+            <button type="button" aria-pressed={sound} onClick={toggleAudio}>
+              <span aria-hidden="true">{sound ? "◉" : "○"}</span>{" "}
+              {audioError ? t.noSound : t.sound}
+            </button>
+          </div>
         </div>
-        <section className={css.notes} aria-label={t.sites}>
+
+        <section className={css.notes} aria-label={t.landmarks}>
+          <div className={css.chipsHead}>
+            <span className={css.chipsLabel}>
+              {t.landmarks} {pois.length > 0 ? `(${pois.length})` : ""}
+            </span>
+            {pois.length > 0 && (
+              <div className={css.navBtns}>
+                <button type="button" onClick={() => stepLandmark(-1)}>
+                  ← {t.prev}
+                </button>
+                <button type="button" onClick={() => stepLandmark(1)}>
+                  {t.next} →
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className={css.chips}>
-            {sites.map((p, i) => (
+            <button
+              type="button"
+              aria-pressed={selectedId === "__overview"}
+              onClick={() => selectPoi("__overview")}
+            >
+              {t.overview}
+            </button>
+            {pois.map((p, i) => (
               <button
                 type="button"
-                key={i}
-                aria-pressed={selected === i}
-                onClick={() => setSelected(i)}
+                key={p.id}
+                aria-pressed={p.id === selectedId}
+                onClick={() => selectPoi(p.id)}
               >
-                <b>0{i + 1}</b> {p[lang][0]}
+                <b>{String(i + 1).padStart(2, "0")}</b> {p[lang][0]}
               </button>
             ))}
           </div>
-          <p aria-live="polite" aria-atomic="true">
-            {sites[selected][lang][1]}
-          </p>
-          <small>{t.note}</small>
+
+          <div className={css.detailCard} aria-live="polite" aria-atomic="true">
+            <div className={css.detailHead}>
+              <h3>{activePoi ? activePoi[lang][0] : fort.name[lang]}</h3>
+              <span className={css.catBadge}>{activeCat[lang]}</span>
+              {activePoi?.ele && (
+                <span className={css.catBadge}>{Math.round(activePoi.ele)} m</span>
+              )}
+            </div>
+            <p>{activePoi ? activePoi[lang][1] : fort.architecture[lang]}</p>
+          </div>
+
+          <small className={css.attribution}>
+            {t.creditPrefix}{" "}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              © OpenStreetMap
+            </a>{" "}
+            (ODbL) ·{" "}
+            <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">
+              AWS Terrain Tiles
+            </a>{" "}
+            {hasSatellite && "· Imagery © Esri, Maxar, Earthstar Geographics"}
+          </small>
         </section>
       </div>
     </dialog>

@@ -35,6 +35,8 @@ import { Engraving } from "./Engraving";
 import { GoogleView, googleLinks } from "./GoogleView";
 import { Awakening } from "./Awakening";
 import { BhagwaFlag } from "./BhagwaFlag";
+import { ArchPreview } from "./ArchPreview";
+import { nearbyForts } from "../data/landmarks";
 const Diorama = dynamic(() => import("./Diorama"), { ssr: false });
 const typeName = {
   hill: ["Hill", "गिरिदुर्ग"],
@@ -105,6 +107,7 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
     [tab, B] = useState<Tab>("story"),
     [passport, P] = useState(false),
     [diorama, D] = useState(false),
+    [dioramaPoi, setDioramaPoi] = useState<string | undefined>(undefined),
     [home, U] = useState(0),
     [notice, N] = useState(""),
     [deep, Z] = useState(false);
@@ -255,6 +258,10 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
     M("");
     E(0);
   }
+  function openDiorama(poiId?: string) {
+    setDioramaPoi(poiId);
+    D(true);
+  }
   function pick(f: Fort) {
     stopStory();
     setSheetHeight(59);
@@ -263,6 +270,7 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
     A(f);
     B("story");
     Z(false);
+    setDioramaPoi(undefined);
     url(f.slug);
     search.current?.blur();
   }
@@ -881,6 +889,11 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
                 <>
                   <h3>{t("Reading the fort", "दुर्गाची रचना")}</h3>
                   <p>{selected.architecture[lang]}</p>
+                  <ArchPreview
+                    fort={selected}
+                    lang={lang}
+                    onOpenPoi={(poiId) => openDiorama(poiId)}
+                  />
                 </>
               ) : (
                 <>
@@ -900,13 +913,31 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
                   </small>
                 </>
               )}
-              {(selected.slug === "raigad" ||
-                selected.slug === "sindhudurg") && (
-                <button className="diorama-launch" onClick={() => D(true)}>
-                  <Layers3 size={18} />
-                  {t("Explore 3D diorama", "त्रिमितीय प्रतिकृती पहा")}
-                  <ArrowRight size={16} />
-                </button>
+              <button className="diorama-launch" onClick={() => openDiorama()}>
+                <Layers3 size={18} />
+                {t("Explore real 3D layout", "प्रत्यक्ष ३डी रचना पहा")}
+                <ArrowRight size={16} />
+              </button>
+              {nearbyForts[selected.slug] && (
+                <div className="nearby-row">
+                  <small>{t("EXPLORE NEXT", "पुढचा किल्ला")}</small>
+                  <div>
+                    {nearbyForts[selected.slug].map((ns) => {
+                      const nf = bySlug(ns);
+                      if (!nf) return null;
+                      return (
+                        <button
+                          key={ns}
+                          type="button"
+                          onClick={() => pick(nf)}
+                        >
+                          {nf.name[lang]}
+                          <ArrowRight size={12} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
             <footer className="dossier-actions">
@@ -1091,11 +1122,17 @@ export default function Atlas({ initialSlug }: { initialSlug?: string }) {
           {notice && passport && <small role="status">{notice}</small>}
         </div>
       </dialog>
-      {diorama &&
-        selected &&
-        (selected.slug === "raigad" || selected.slug === "sindhudurg") && (
-          <Diorama slug={selected.slug} lang={lang} onClose={() => D(false)} />
-        )}
+      {diorama && selected && (
+        <Diorama
+          fort={selected}
+          lang={lang}
+          initialPoiId={dioramaPoi}
+          onClose={() => {
+            D(false);
+            setDioramaPoi(undefined);
+          }}
+        />
+      )}
       {notice && !passport && (
         <div className="toast" role="status">
           {notice}
